@@ -6,10 +6,10 @@ use crate::core::validator::{ValidatedJson, ValidatedPath, ValidatedQuery};
 use crate::infra::state::AppState;
 use crate::modules::auth::helpers::Claims;
 use crate::modules::game::dto::{
-    CreateGameRequest, GameResponse, JoinGameRequest, JoinGameResponse, PlayerResponse,
-    UpdateGameRequest,
+    CreateGameRequest, DistributionResponse, GameResponse, JoinGameRequest, JoinGameResponse,
+    PickCardRequest, PickCardResponse, PlayerResponse, UpdateGameRequest,
 };
-use crate::modules::game::params::{GameIdParams, GamePlayerParams, GameQuery};
+use crate::modules::game::params::{GameCardParams, GameIdParams, GamePlayerParams, GameQuery};
 use crate::modules::game::service;
 
 #[utoipa::path(
@@ -223,4 +223,111 @@ pub async fn kick_player(
     let mut conn = state.pool.get().await.map_err(ApiError::from)?;
     service::kick_player(&mut conn, params.id, params.player_id, claims.sub).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+// ---------------------------------------------------------------------------
+// Lancement et distribution
+// ---------------------------------------------------------------------------
+
+/// Le conteur lance la partie : passage en distribution.
+/// Sans composition choisie, une composition par défaut est tirée.
+#[utoipa::path(
+    post, path = "/api/games/{id}/start", tag = "games",
+    security(("bearer_auth" = [])),
+    params(("id" = uuid::Uuid, Path, description = "UUID du game")),
+    responses(
+        (status = 200, body = GameResponse),
+        (status = 401, body = ErrorResponse),
+        (status = 403, description = "Réservé au conteur", body = ErrorResponse),
+        (status = 404, body = ErrorResponse),
+        (status = 409, description = "Table incomplète ou partie déjà lancée", body = ErrorResponse),
+    )
+)]
+pub async fn start(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    ValidatedPath(params): ValidatedPath<GameIdParams>,
+) -> Result<Json<GameResponse>, ApiError> {
+    let mut conn = state.pool.get().await.map_err(ApiError::from)?;
+    Ok(Json(
+        service::start(&mut conn, params.id, claims.sub).await?,
+    ))
+}
+
+/// Cartes de la distribution : positions et disponibilité, rôles inclus pour le conteur seulement.
+#[utoipa::path(
+    get, path = "/api/games/{id}/cards", tag = "games",
+    security(("bearer_auth" = [])),
+    params(("id" = uuid::Uuid, Path, description = "UUID du game")),
+    responses(
+        (status = 200, body = DistributionResponse),
+        (status = 401, body = ErrorResponse),
+        (status = 404, body = ErrorResponse),
+    )
+)]
+pub async fn get_cards(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    ValidatedPath(params): ValidatedPath<GameIdParams>,
+) -> Result<Json<DistributionResponse>, ApiError> {
+    let mut conn = state.pool.get().await.map_err(ApiError::from)?;
+    Ok(Json(
+        service::get_cards(&mut conn, params.id, claims.sub).await?,
+    ))
+}
+
+/// Choisit une carte face cachée. Le joueur dont c'est le tour envoie `{}` ;
+/// le conteur peut choisir à sa place avec `{ "player_id": … }`.
+#[utoipa::path(
+    post, path = "/api/games/{id}/cards/{position}/pick", tag = "games",
+    security(("bearer_auth" = [])),
+    params(
+        ("id" = uuid::Uuid, Path, description = "UUID du game"),
+        ("position" = i32, Path, description = "Position de la carte"),
+    ),
+    request_body = PickCardRequest,
+    responses(
+        (status = 200, body = PickCardResponse),
+        (status = 400, body = ErrorResponse),
+        (status = 401, body = ErrorResponse),
+        (status = 403, description = "Pas le tour de ce joueur", body = ErrorResponse),
+        (status = 404, body = ErrorResponse),
+        (status = 409, description = "Carte déjà prise ou partie hors distribution", body = ErrorResponse),
+    )
+)]
+pub async fn pick_card(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    ValidatedPath(params): ValidatedPath<GameCardParams>,
+    ValidatedJson(payload): ValidatedJson<PickCardRequest>,
+) -> Result<Json<PickCardResponse>, ApiError> {
+    let mut conn = state.pool.get().await.map_err(ApiError::from)?;
+    Ok(Json(
+        service::pick_card(&mut conn, params.id, params.position, claims.sub, payload).await?,
+    ))
+}
+
+/// Développement uniquement (route absente en production) : complète la table avec les comptes
+/// de test `joueur1` à `joueur15`.
+#[utoipa::path(
+    post, path = "/api/games/{id}/dev/fill", tag = "games",
+    security(("bearer_auth" = [])),
+    params(("id" = uuid::Uuid, Path, description = "UUID du game")),
+    responses(
+        (status = 200, body = Vec<PlayerResponse>),
+        (status = 401, body = ErrorResponse),
+        (status = 403, description = "Réservé au conteur", body = ErrorResponse),
+        (status = 404, body = ErrorResponse),
+        (status = 409, description = "Partie déjà lancée", body = ErrorResponse),
+    )
+)]
+pub async fn dev_fill(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    ValidatedPath(params): ValidatedPath<GameIdParams>,
+) -> Result<Json<Vec<PlayerResponse>>, ApiError> {
+    let mut conn = state.pool.get().await.map_err(ApiError::from)?;
+    Ok(Json(
+        service::dev_fill(&mut conn, params.id, claims.sub).await?,
+    ))
 }

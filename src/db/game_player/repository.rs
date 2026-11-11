@@ -3,7 +3,7 @@ use diesel_async::{AsyncPgConnection, RunQueryDsl};
 use uuid::Uuid;
 
 use crate::core::errors::ApiError;
-use crate::db::game_player::model::{GamePlayer, NewGamePlayer};
+use crate::db::game_player::model::{GamePlayer, GamePlayerChangeset, NewGamePlayer};
 use crate::db::schema::{game_players::dsl, users};
 
 pub struct GamePlayerRepository;
@@ -70,6 +70,49 @@ impl GamePlayerRepository {
     ) -> Result<GamePlayer, ApiError> {
         diesel::insert_into(dsl::game_players)
             .values(&new_item)
+            .returning(GamePlayer::as_returning())
+            .get_result::<GamePlayer>(conn)
+            .await
+            .map_err(ApiError::from)
+    }
+
+    /// Joueurs d'une partie, dans l'ordre d'arrivée.
+    pub async fn find_by_game(
+        conn: &mut AsyncPgConnection,
+        game_id: Uuid,
+    ) -> Result<Vec<GamePlayer>, ApiError> {
+        dsl::game_players
+            .filter(dsl::game_id.eq(game_id))
+            .order((dsl::joined_at.asc(), dsl::id.asc()))
+            .load::<GamePlayer>(conn)
+            .await
+            .map_err(ApiError::from)
+    }
+
+    /// Joueur dont c'est le tour de choisir une carte : le plus petit `pick_order` sans rôle.
+    pub async fn find_current_picker(
+        conn: &mut AsyncPgConnection,
+        game_id: Uuid,
+    ) -> Result<Option<GamePlayer>, ApiError> {
+        dsl::game_players
+            .filter(dsl::game_id.eq(game_id))
+            .filter(dsl::role_id.is_null())
+            .filter(dsl::pick_order.is_not_null())
+            .order(dsl::pick_order.asc())
+            .first::<GamePlayer>(conn)
+            .await
+            .optional()
+            .map_err(ApiError::from)
+    }
+
+    /// Met à jour un joueur.
+    pub async fn update(
+        conn: &mut AsyncPgConnection,
+        id: Uuid,
+        changeset: GamePlayerChangeset,
+    ) -> Result<GamePlayer, ApiError> {
+        diesel::update(dsl::game_players.find(id))
+            .set(&changeset)
             .returning(GamePlayer::as_returning())
             .get_result::<GamePlayer>(conn)
             .await

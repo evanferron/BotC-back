@@ -33,4 +33,16 @@ async fn main() {
         .max_concurrent_scenarios(1)
         .run("tests/features/game.feature")
         .await;
+
+    // DISTRIBUTION (lancement et choix des cartes)
+    GameWorld::cucumber()
+        .max_concurrent_scenarios(1)
+        .run("tests/features/distribution.feature")
+        .await;
+
+    // NUIT (moteur de nuit et messages du conteur)
+    GameWorld::cucumber()
+        .max_concurrent_scenarios(1)
+        .run("tests/features/night.feature")
+        .await;
 }

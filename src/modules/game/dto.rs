@@ -6,7 +6,7 @@ use validator::Validate;
 
 use crate::db::game::model::{Game, GameStatus};
 use crate::db::game_player::model::GamePlayer;
-use crate::db::role::model::Alignment;
+use crate::db::role::model::{Alignment, CharacterType, Role};
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct GameResponse {
@@ -105,4 +105,70 @@ impl From<(GamePlayer, String)> for PlayerResponse {
             joined_at: player.joined_at,
         }
     }
+}
+
+// ---------------------------------------------------------------------------
+// Distribution
+// ---------------------------------------------------------------------------
+
+/// Résumé d'un rôle, tel qu'un joueur peut le voir.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct RoleSummary {
+    pub id: String,
+    pub name: String,
+    pub character_type: CharacterType,
+    pub ability_description: Option<String>,
+}
+
+impl From<&Role> for RoleSummary {
+    fn from(role: &Role) -> Self {
+        Self {
+            id: role.id.clone(),
+            name: role.name.clone(),
+            character_type: role.character_type,
+            ability_description: role.ability_description.clone(),
+        }
+    }
+}
+
+/// Une carte face cachée. `role` et `shown_role` ne sont remplis que pour le conteur.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct CardResponse {
+    pub position: i32,
+    /// Joueur qui a pris la carte (`None` tant qu'elle est libre).
+    pub picked_by: Option<Uuid>,
+    /// Rôle réel (conteur uniquement).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub role: Option<RoleSummary>,
+    /// Rôle vu par le joueur s'il diffère du rôle réel (conteur uniquement).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shown_role: Option<RoleSummary>,
+}
+
+/// État de la distribution, selon le lecteur.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct DistributionResponse {
+    pub cards: Vec<CardResponse>,
+    /// Joueur dont c'est le tour (`None` quand toutes les cartes sont prises).
+    pub current_picker_id: Option<Uuid>,
+    /// Rôle du joueur qui lit, tel qu'il le voit (`None` pour le conteur ou avant d'avoir pioché).
+    pub my_role: Option<RoleSummary>,
+}
+
+/// Corps de `POST /games/{id}/cards/{position}/pick`.
+/// Le conteur peut choisir à la place du joueur dont c'est le tour en donnant son `player_id`.
+#[derive(Debug, Default, Deserialize, ToSchema, Validate)]
+#[serde(deny_unknown_fields)]
+pub struct PickCardRequest {
+    pub player_id: Option<Uuid>,
+}
+
+/// Réponse d'un choix de carte : uniquement le rôle affiché, jamais le rôle réel.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct PickCardResponse {
+    pub position: i32,
+    pub player_id: Uuid,
+    pub role: RoleSummary,
+    /// Statut de la partie après le choix (`FirstNight` après la dernière carte).
+    pub game_status: GameStatus,
 }

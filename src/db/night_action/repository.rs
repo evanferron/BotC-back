@@ -1,9 +1,11 @@
-use diesel::{ExpressionMethods, QueryDsl, SelectableHelper};
+use diesel::{ExpressionMethods, OptionalExtension, QueryDsl, SelectableHelper};
 use diesel_async::{AsyncPgConnection, RunQueryDsl};
 use uuid::Uuid;
 
 use crate::core::errors::ApiError;
-use crate::db::night_action::model::{NewNightAction, NightAction, NightActionChangeset};
+use crate::db::night_action::model::{
+    ActionStatus, NewNightAction, NightAction, NightActionChangeset,
+};
 use crate::db::schema::night_actions::dsl;
 
 pub struct NightActionRepository;
@@ -55,6 +57,41 @@ impl NightActionRepository {
             .returning(NightAction::as_returning())
             .get_result::<NightAction>(conn)
             .await
+            .map_err(ApiError::from)
+    }
+
+    /// Première étape de la nuit qui attend le choix de ce joueur.
+    pub async fn find_waiting_for_actor(
+        conn: &mut AsyncPgConnection,
+        game_id: Uuid,
+        round_number: i32,
+        actor_id: Uuid,
+    ) -> Result<Option<NightAction>, ApiError> {
+        dsl::night_actions
+            .filter(dsl::game_id.eq(game_id))
+            .filter(dsl::round_number.eq(round_number))
+            .filter(dsl::actor_id.eq(actor_id))
+            .filter(dsl::status.eq(ActionStatus::WaitingPlayer))
+            .order(dsl::step_order.asc())
+            .first::<NightAction>(conn)
+            .await
+            .optional()
+            .map_err(ApiError::from)
+    }
+
+    /// Dernière position utilisée dans la nuit (0 si la nuit n'a pas d'étape).
+    pub async fn max_step_order(
+        conn: &mut AsyncPgConnection,
+        game_id: Uuid,
+        round_number: i32,
+    ) -> Result<i32, ApiError> {
+        dsl::night_actions
+            .filter(dsl::game_id.eq(game_id))
+            .filter(dsl::round_number.eq(round_number))
+            .select(diesel::dsl::max(dsl::step_order))
+            .first::<Option<i32>>(conn)
+            .await
+            .map(|max| max.unwrap_or(0))
             .map_err(ApiError::from)
     }
 }

@@ -61,25 +61,31 @@ impl Server {
 
         tracing::info!("Database pool created successfully");
 
-        // --- Migrations ---
+        // --- Migrations + données de référence ---
         {
             use diesel::Connection;
             use diesel::pg::PgConnection;
-            use diesel_migrations::{EmbeddedMigrations, MigrationHarness, embed_migrations};
+            use diesel_migrations::MigrationHarness;
 
-            const MIGRATIONS: EmbeddedMigrations = embed_migrations!("./migrations");
             let db_url = config.database.url.clone();
 
-            tokio::task::spawn_blocking(move || {
+            let report = tokio::task::spawn_blocking(move || {
                 let mut conn =
                     PgConnection::establish(&db_url).expect("Failed to connect for migrations");
-                conn.run_pending_migrations(MIGRATIONS)
+                conn.run_pending_migrations(crate::db::MIGRATIONS)
                     .expect("Failed to run migrations");
+                // Upserts idempotents : resynchronise scripts et rôles à chaque démarrage.
+                crate::seed::seed_reference_data(&mut conn).expect("Failed to seed reference data")
             })
             .await
             .expect("Migration task panicked");
 
             tracing::info!("Migrations applied successfully");
+            tracing::info!(
+                scripts = report.scripts,
+                roles = report.roles,
+                "Reference data synced"
+            );
         }
 
         let app_state = AppState {

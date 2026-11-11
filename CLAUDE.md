@@ -58,7 +58,7 @@ Routes montées sous `/api`. CORS : `FRONTEND_URL` (défaut `http://localhost:51
 ```bash
 docker-compose up -d            # PostgreSQL (dev + test)
 diesel migration run            # migrations (appliquées aussi au démarrage du serveur)
-cargo run --bin seed            # scripts et rôles (data/scripts/*.json), idempotent
+cargo run --bin seed            # scripts et rôles (data/scripts/*.json), idempotent — aussi fait au démarrage du serveur ; `-- --dev-users` pour les comptes de test
 cargo run --bin server          # API sur http://localhost:8080
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check

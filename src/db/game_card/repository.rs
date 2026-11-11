@@ -1,4 +1,4 @@
-use diesel::{ExpressionMethods, QueryDsl, SelectableHelper};
+use diesel::{ExpressionMethods, OptionalExtension, QueryDsl, SelectableHelper};
 use diesel_async::{AsyncPgConnection, RunQueryDsl};
 use uuid::Uuid;
 
@@ -65,5 +65,31 @@ impl GameCardRepository {
             .get_result::<GameCard>(conn)
             .await
             .map_err(ApiError::from)
+    }
+
+    /// Prend la carte à `position` pour `player_id`, seulement si elle est encore libre.
+    /// Renvoie `None` si la carte n'existe pas ou a déjà été prise : l'`UPDATE ... WHERE picked_by IS NULL`
+    /// garantit qu'une carte n'a qu'un seul preneur, même avec des requêtes simultanées.
+    pub async fn pick(
+        conn: &mut AsyncPgConnection,
+        game_id: Uuid,
+        position: i32,
+        player_id: Uuid,
+    ) -> Result<Option<GameCard>, ApiError> {
+        diesel::update(
+            dsl::game_cards
+                .filter(dsl::game_id.eq(game_id))
+                .filter(dsl::position.eq(position))
+                .filter(dsl::picked_by.is_null()),
+        )
+        .set((
+            dsl::picked_by.eq(player_id),
+            dsl::picked_at.eq(diesel::dsl::now),
+        ))
+        .returning(GameCard::as_returning())
+        .get_result::<GameCard>(conn)
+        .await
+        .optional()
+        .map_err(ApiError::from)
     }
 }

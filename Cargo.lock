@@ -122,6 +122,7 @@ dependencies = [
  "dotenvy",
  "governor",
  "jsonwebtoken",
+ "rand 0.10.3",
  "reqwest",
  "serde",
  "serde_json",

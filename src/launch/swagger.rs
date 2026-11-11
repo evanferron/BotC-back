@@ -4,13 +4,21 @@ use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme};
 
 use crate::core::errors::ErrorResponse;
 use crate::db::game::model::GameStatus;
-use crate::db::role::model::Alignment;
+use crate::db::night_action::model::ActionStatus;
+use crate::db::player_message::model::MessageKind;
+use crate::db::role::model::{ActionKind, Alignment, CharacterType};
 use crate::modules::auth::dto::{LoginRequest, LoginResponse, RefreshResponse, RegisterRequest};
 use crate::modules::game::dto::{
-    CreateGameRequest, GameResponse, JoinGameRequest, JoinGameResponse, PlayerResponse,
+    CardResponse, CreateGameRequest, DistributionResponse, GameResponse, JoinGameRequest,
+    JoinGameResponse, PickCardRequest, PickCardResponse, PlayerResponse, RoleSummary,
     UpdateGameRequest,
 };
 use crate::modules::health::dto::HealthResponse;
+use crate::modules::night::dto::{
+    AddStepRequest, EndNightRequest, EndNightResponse, MessageResponse, NightPromptResponse,
+    NightResponse, NightStepResponse, PromptResponse, ResolveStepRequest, SendMessageRequest,
+    StepActor, StepChoice, StepDecision,
+};
 use crate::modules::user::dto::{UpdateUserRequest, UserResponse};
 
 #[derive(OpenApi)]
@@ -33,7 +41,24 @@ use crate::modules::user::dto::{UpdateUserRequest, UserResponse};
         crate::modules::game::handler::join,
         crate::modules::game::handler::get_players,
         crate::modules::game::handler::leave,
-        crate::modules::game::handler::kick_player
+        crate::modules::game::handler::kick_player,
+        crate::modules::game::handler::start,
+        crate::modules::game::handler::get_cards,
+        crate::modules::game::handler::pick_card,
+        crate::modules::game::handler::dev_fill,
+        crate::modules::night::handler::get_night,
+        crate::modules::night::handler::add_step,
+        crate::modules::night::handler::activate_step,
+        crate::modules::night::handler::resolve_step,
+        crate::modules::night::handler::skip_step,
+        crate::modules::night::handler::end_night,
+        crate::modules::night::handler::start_night,
+        crate::modules::night::handler::send_message,
+        crate::modules::night::handler::get_prompt,
+        crate::modules::night::handler::respond,
+        crate::modules::night::handler::get_messages,
+        crate::modules::night::handler::read_message,
+        crate::modules::night::handler::get_script_roles
     ),
     components(
         schemas(
@@ -53,6 +78,28 @@ use crate::modules::user::dto::{UpdateUserRequest, UserResponse};
             JoinGameRequest,
             JoinGameResponse,
             PlayerResponse,
+            CharacterType,
+            RoleSummary,
+            CardResponse,
+            DistributionResponse,
+            PickCardRequest,
+            PickCardResponse,
+            ActionKind,
+            ActionStatus,
+            MessageKind,
+            StepActor,
+            NightStepResponse,
+            NightResponse,
+            StepChoice,
+            StepDecision,
+            ResolveStepRequest,
+            AddStepRequest,
+            EndNightRequest,
+            EndNightResponse,
+            PromptResponse,
+            NightPromptResponse,
+            SendMessageRequest,
+            MessageResponse,
         )
     ),
     tags(
@@ -60,6 +107,7 @@ use crate::modules::user::dto::{UpdateUserRequest, UserResponse};
         (name = "auth",   description = "Authentification et gestion des tokens"),
         (name = "users",  description = "Gestion des utilisateurs"),
         (name = "games",  description = "Parties et lobby"),
+        (name = "night",  description = "Nuit, messages du conteur et rôles du script"),
     ),
     info(
         title = "API Template",
@@ -150,13 +198,14 @@ mod tests {
         assert!(tags.contains(&"auth"), "tag 'auth' manquant");
         assert!(tags.contains(&"users"), "tag 'users' manquant");
         assert!(tags.contains(&"games"), "tag 'games' manquant");
+        assert!(tags.contains(&"night"), "tag 'night' manquant");
     }
 
     #[test]
     fn test_openapi_tag_count() {
         let doc = build_doc();
         let count = doc.tags.as_deref().unwrap_or_default().len();
-        assert_eq!(count, 4);
+        assert_eq!(count, 5);
     }
 
     // ─── Paths ───────────────────────────────────────────────────────────────

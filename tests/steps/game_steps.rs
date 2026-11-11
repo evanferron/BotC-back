@@ -27,6 +27,8 @@ pub struct GameWorld {
     room_code: Option<String>,
     /// Id de joueur obtenu au premier `join`, indexé par pseudo
     player_ids: HashMap<String, String>,
+    /// Étape de nuit suivie par le scénario
+    step_id: Option<String>,
     /// Dernier code HTTP reçu
     status: u16,
     /// Dernier body JSON reçu
@@ -41,6 +43,7 @@ impl GameWorld {
             game_id: None,
             room_code: None,
             player_ids: HashMap::new(),
+            step_id: None,
             status: 0,
             body: serde_json::Value::Null,
         }
@@ -294,6 +297,439 @@ async fn then_same_seat(world: &mut GameWorld, pseudo: String) {
     assert_eq!(
         world.body["player_id"].as_str(),
         Some(expected.as_str()),
+        "body : {}",
+        world.body
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Lancement et distribution
+// ---------------------------------------------------------------------------
+
+impl GameWorld {
+    /// État de la distribution vu par le conteur.
+    async fn storyteller_cards(&mut self) -> serde_json::Value {
+        let uri = format!("/api/games/{}/cards", self.game_id());
+        self.send("GET", &uri, Some("Conteur"), None).await;
+        assert_eq!(self.status, 200, "cartes : {}", self.body);
+        self.body.clone()
+    }
+
+    /// Pseudo d'un joueur à partir de son id.
+    fn pseudo_of(&self, player_id: &str) -> String {
+        self.player_ids
+            .iter()
+            .find(|(_, id)| id.as_str() == player_id)
+            .map(|(pseudo, _)| pseudo.clone())
+            .unwrap_or_else(|| panic!("joueur {player_id} inconnu"))
+    }
+
+    /// Joueur dont c'est le tour, d'après les cartes vues par le conteur.
+    fn current_picker(cards: &serde_json::Value) -> String {
+        cards["current_picker_id"]
+            .as_str()
+            .expect("personne n'a la main")
+            .to_string()
+    }
+
+    async fn pick(&mut self, pseudo: &str, position: i64, player_id: Option<&str>) {
+        let uri = format!("/api/games/{}/cards/{position}/pick", self.game_id());
+        let payload = match player_id {
+            Some(id) => serde_json::json!({ "player_id": id }),
+            None => serde_json::json!({}),
+        };
+        self.send("POST", &uri, Some(pseudo), Some(payload)).await;
+    }
+}
+
+fn find_position(cards: &serde_json::Value, picked: bool) -> i64 {
+    cards["cards"]
+        .as_array()
+        .expect("pas de cartes")
+        .iter()
+        .find(|c| c["picked_by"].is_null() != picked)
+        .and_then(|c| c["position"].as_i64())
+        .expect("aucune carte correspondante")
+}
+
+#[given(regex = r"^(.+) rejoignent la partie$")]
+async fn given_many_join(world: &mut GameWorld, list: String) {
+    for pseudo in list.split(',').map(|p| p.trim().trim_matches('"')) {
+        let code = world.room_code();
+        world.join_with_code(pseudo, &code).await;
+        assert_eq!(world.status, 200, "{pseudo} rejoint : {}", world.body);
+    }
+}
+
+#[given(expr = "{string} a lancé la partie")]
+#[when(expr = "{string} lance la partie")]
+async fn when_start(world: &mut GameWorld, pseudo: String) {
+    let uri = format!("/api/games/{}/start", world.game_id());
+    world.send("POST", &uri, Some(&pseudo), None).await;
+}
+
+#[when(expr = "{string} remplit la table avec les comptes de test")]
+async fn when_dev_fill(world: &mut GameWorld, pseudo: String) {
+    let uri = format!("/api/games/{}/dev/fill", world.game_id());
+    world.send("POST", &uri, Some(&pseudo), None).await;
+}
+
+#[when(expr = "{string} consulte les cartes")]
+async fn when_get_cards(world: &mut GameWorld, pseudo: String) {
+    let uri = format!("/api/games/{}/cards", world.game_id());
+    world.send("GET", &uri, Some(&pseudo), None).await;
+}
+
+#[given("le joueur dont c'est le tour choisit une carte libre")]
+#[when("le joueur dont c'est le tour choisit une carte libre")]
+async fn when_current_picks(world: &mut GameWorld) {
+    let cards = world.storyteller_cards().await;
+    let pseudo = world.pseudo_of(&GameWorld::current_picker(&cards));
+    world
+        .pick(&pseudo, find_position(&cards, false), None)
+        .await;
+}
+
+#[when("un joueur qui n'a pas la main choisit une carte libre")]
+async fn when_other_picks(world: &mut GameWorld) {
+    let cards = world.storyteller_cards().await;
+    let current = GameWorld::current_picker(&cards);
+    let other = world
+        .player_ids
+        .iter()
+        .find(|(_, id)| **id != current)
+        .map(|(pseudo, _)| pseudo.clone())
+        .expect("aucun autre joueur");
+    world.pick(&other, find_position(&cards, false), None).await;
+}
+
+#[when("le joueur dont c'est le tour choisit une carte déjà prise")]
+async fn when_current_picks_taken(world: &mut GameWorld) {
+    let cards = world.storyteller_cards().await;
+    let pseudo = world.pseudo_of(&GameWorld::current_picker(&cards));
+    world.pick(&pseudo, find_position(&cards, true), None).await;
+}
+
+#[when("le conteur choisit une carte pour le joueur dont c'est le tour")]
+async fn when_storyteller_picks(world: &mut GameWorld) {
+    let cards = world.storyteller_cards().await;
+    let current = GameWorld::current_picker(&cards);
+    world
+        .pick("Conteur", find_position(&cards, false), Some(&current))
+        .await;
+}
+
+#[given("toutes les cartes sont choisies")]
+#[when("toutes les cartes sont choisies")]
+async fn when_all_pick(world: &mut GameWorld) {
+    loop {
+        let cards = world.storyteller_cards().await;
+        let Some(current) = cards["current_picker_id"].as_str().map(str::to_string) else {
+            break;
+        };
+        let pseudo = world.pseudo_of(&current);
+        world
+            .pick(&pseudo, find_position(&cards, false), None)
+            .await;
+        assert_eq!(world.status, 200, "choix : {}", world.body);
+    }
+}
+
+#[then(expr = "la partie est en {string}")]
+async fn then_game_status(world: &mut GameWorld, expected: String) {
+    let uri = format!("/api/games/{}", world.game_id());
+    world.send("GET", &uri, Some("Conteur"), None).await;
+    assert_eq!(
+        world.body["status"],
+        expected.as_str(),
+        "body : {}",
+        world.body
+    );
+}
+
+#[then(expr = "il y a {int} cartes face cachée")]
+async fn then_card_count(world: &mut GameWorld, expected: usize) {
+    let cards = world.body["cards"].as_array().expect("pas de cartes");
+    assert_eq!(cards.len(), expected, "body : {}", world.body);
+}
+
+#[then("aucune carte n'expose de rôle")]
+async fn then_cards_hide_roles(world: &mut GameWorld) {
+    for card in world.body["cards"].as_array().expect("pas de cartes") {
+        assert!(card.get("role").is_none(), "rôle exposé : {card}");
+        assert!(card.get("shown_role").is_none(), "rôle exposé : {card}");
+    }
+}
+
+#[then("chaque carte montre son rôle")]
+async fn then_cards_show_roles(world: &mut GameWorld) {
+    for card in world.body["cards"].as_array().expect("pas de cartes") {
+        assert!(card["role"]["id"].is_string(), "rôle absent : {card}");
+    }
+}
+
+#[then("la réponse donne le rôle choisi")]
+async fn then_pick_gives_role(world: &mut GameWorld) {
+    assert!(
+        world.body["role"]["name"].is_string(),
+        "body : {}",
+        world.body
+    );
+}
+
+#[then(expr = "{string} voit son rôle")]
+async fn then_sees_own_role(world: &mut GameWorld, pseudo: String) {
+    let uri = format!("/api/games/{}/cards", world.game_id());
+    world.send("GET", &uri, Some(&pseudo), None).await;
+    assert!(
+        world.body["my_role"]["id"].is_string(),
+        "body : {}",
+        world.body
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Nuit
+// ---------------------------------------------------------------------------
+
+impl GameWorld {
+    fn player_id(&self, pseudo: &str) -> String {
+        self.player_ids
+            .get(pseudo)
+            .cloned()
+            .unwrap_or_else(|| panic!("{pseudo} n'a pas rejoint la partie"))
+    }
+
+    fn step_id(&self) -> String {
+        self.step_id.clone().expect("aucune étape suivie")
+    }
+
+    /// Nuit vue par le conteur.
+    async fn night(&mut self) -> serde_json::Value {
+        let uri = format!("/api/games/{}/night", self.game_id());
+        self.send("GET", &uri, Some("Conteur"), None).await;
+        assert_eq!(self.status, 200, "nuit : {}", self.body);
+        self.body.clone()
+    }
+
+    async fn step_action(&mut self, action: &str, payload: Option<serde_json::Value>) {
+        let uri = format!(
+            "/api/games/{}/night/steps/{}/{action}",
+            self.game_id(),
+            self.step_id()
+        );
+        self.send("POST", &uri, Some("Conteur"), payload).await;
+    }
+}
+
+#[when(expr = "{string} consulte la nuit")]
+async fn when_get_night(world: &mut GameWorld, pseudo: String) {
+    let uri = format!("/api/games/{}/night", world.game_id());
+    world.send("GET", &uri, Some(&pseudo), None).await;
+}
+
+#[then("les étapes suivent l'ordre du script")]
+async fn then_steps_ordered(world: &mut GameWorld) {
+    let steps = world.body["steps"].as_array().expect("pas d'étapes");
+    assert!(!steps.is_empty(), "nuit sans étape : {}", world.body);
+    for (index, step) in steps.iter().enumerate() {
+        assert_eq!(
+            step["step_order"],
+            index as i64 + 1,
+            "ordre : {}",
+            world.body
+        );
+        assert_eq!(step["status"], "Pending", "statut : {step}");
+    }
+}
+
+/// Étape ajoutée par le conteur, réveillant un joueur précis avec un gabarit connu.
+#[given(expr = "le conteur ajoute une étape {string} pour {string}")]
+async fn given_custom_step(world: &mut GameWorld, kind: String, pseudo: String) {
+    let uri = format!("/api/games/{}/night/steps", world.game_id());
+    let payload = serde_json::json!({
+        "actor_id": world.player_id(&pseudo),
+        "action_kind": kind,
+    });
+    world
+        .send("POST", &uri, Some("Conteur"), Some(payload))
+        .await;
+    assert_eq!(world.status, 204, "ajout d'étape : {}", world.body);
+    let night = world.night().await;
+    let last = night["steps"].as_array().unwrap().last().unwrap().clone();
+    world.step_id = last["id"].as_str().map(str::to_string);
+}
+
+#[given("le conteur active cette étape")]
+#[when("le conteur active cette étape")]
+async fn when_activate(world: &mut GameWorld) {
+    world.step_action("activate", None).await;
+}
+
+#[when("le conteur passe cette étape")]
+async fn when_skip(world: &mut GameWorld) {
+    world.step_action("skip", None).await;
+}
+
+#[when("le conteur accepte le choix")]
+async fn when_accept(world: &mut GameWorld) {
+    let payload = serde_json::json!({ "decision": "Accepted" });
+    world.step_action("resolve", Some(payload)).await;
+}
+
+#[when(expr = "le conteur remplace le choix par {string}")]
+async fn when_modify(world: &mut GameWorld, pseudo: String) {
+    let payload = serde_json::json!({
+        "decision": "Modified",
+        "choice": { "target_id": world.player_id(&pseudo) },
+        "note": "Empoisonné",
+    });
+    world.step_action("resolve", Some(payload)).await;
+}
+
+#[then(expr = "l'étape est {string}")]
+async fn then_step_status(world: &mut GameWorld, expected: String) {
+    let id = world.step_id();
+    let night = world.night().await;
+    let step = night["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["id"] == id.as_str())
+        .expect("étape introuvable")
+        .clone();
+    assert_eq!(step["status"], expected.as_str(), "étape : {step}");
+}
+
+#[then(expr = "l'étape désigne {string}")]
+async fn then_step_target(world: &mut GameWorld, pseudo: String) {
+    let id = world.step_id();
+    let expected = world.player_id(&pseudo);
+    let night = world.night().await;
+    let step = night["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["id"] == id.as_str())
+        .expect("étape introuvable")
+        .clone();
+    assert_eq!(step["target_id"], expected.as_str(), "étape : {step}");
+}
+
+#[when(expr = "{string} consulte sa demande")]
+async fn when_get_prompt(world: &mut GameWorld, pseudo: String) {
+    let uri = format!("/api/games/{}/night/prompt", world.game_id());
+    world.send("GET", &uri, Some(&pseudo), None).await;
+}
+
+#[then(expr = "la demande attend {string}")]
+async fn then_prompt_kind(world: &mut GameWorld, kind: String) {
+    assert_eq!(
+        world.body["prompt"]["action_kind"],
+        kind.as_str(),
+        "body : {}",
+        world.body
+    );
+}
+
+#[then("il n'y a aucune demande")]
+async fn then_no_prompt(world: &mut GameWorld) {
+    assert_eq!(world.status, 200, "body : {}", world.body);
+    assert!(world.body["prompt"].is_null(), "body : {}", world.body);
+}
+
+#[given(expr = "{string} désigne {string}")]
+#[when(expr = "{string} désigne {string}")]
+async fn when_respond_one(world: &mut GameWorld, pseudo: String, target: String) {
+    let uri = format!("/api/games/{}/night/prompt/respond", world.game_id());
+    let payload = serde_json::json!({ "target_id": world.player_id(&target) });
+    world.send("POST", &uri, Some(&pseudo), Some(payload)).await;
+}
+
+#[when(expr = "{string} désigne {string} et {string}")]
+async fn when_respond_two(world: &mut GameWorld, pseudo: String, first: String, second: String) {
+    let uri = format!("/api/games/{}/night/prompt/respond", world.game_id());
+    let payload = serde_json::json!({
+        "target_id": world.player_id(&first),
+        "second_target_id": world.player_id(&second),
+    });
+    world.send("POST", &uri, Some(&pseudo), Some(payload)).await;
+}
+
+#[when(expr = "le conteur envoie le message {string} à {string}")]
+async fn when_send_message(world: &mut GameWorld, content: String, pseudo: String) {
+    let uri = format!(
+        "/api/games/{}/players/{}/messages",
+        world.game_id(),
+        world.player_id(&pseudo)
+    );
+    let payload = serde_json::json!({ "kind": "Text", "content": content });
+    world
+        .send("POST", &uri, Some("Conteur"), Some(payload))
+        .await;
+}
+
+#[when(expr = "{string} lit ses messages")]
+async fn when_get_messages(world: &mut GameWorld, pseudo: String) {
+    let uri = format!("/api/games/{}/messages", world.game_id());
+    world.send("GET", &uri, Some(&pseudo), None).await;
+}
+
+#[then(regex = r"^la réponse contient (\d+) messages?$")]
+async fn then_message_count(world: &mut GameWorld, expected: usize) {
+    let items = world
+        .body
+        .as_array()
+        .expect("la réponse n'est pas une liste");
+    assert_eq!(items.len(), expected, "body : {}", world.body);
+}
+
+#[when("le conteur termine la nuit sans mort")]
+async fn when_end_night_no_death(world: &mut GameWorld) {
+    let uri = format!("/api/games/{}/night/end", world.game_id());
+    let payload = serde_json::json!({ "deaths": [] });
+    world
+        .send("POST", &uri, Some("Conteur"), Some(payload))
+        .await;
+}
+
+#[given(expr = "le conteur termine la nuit avec la mort de {string}")]
+#[when(expr = "le conteur termine la nuit avec la mort de {string}")]
+async fn when_end_night_with_death(world: &mut GameWorld, pseudo: String) {
+    let uri = format!("/api/games/{}/night/end", world.game_id());
+    let payload = serde_json::json!({ "deaths": [world.player_id(&pseudo)] });
+    world
+        .send("POST", &uri, Some("Conteur"), Some(payload))
+        .await;
+}
+
+#[when("le conteur fait tomber la nuit")]
+async fn when_start_night(world: &mut GameWorld) {
+    let uri = format!("/api/games/{}/night/start", world.game_id());
+    world.send("POST", &uri, Some("Conteur"), None).await;
+}
+
+#[then(expr = "{string} est mort")]
+async fn then_player_dead(world: &mut GameWorld, pseudo: String) {
+    let uri = format!("/api/games/{}/players", world.game_id());
+    world.send("GET", &uri, Some("Conteur"), None).await;
+    let player = world
+        .body
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["pseudo"] == pseudo.as_str())
+        .expect("joueur introuvable")
+        .clone();
+    assert_eq!(player["is_alive"], false, "joueur : {player}");
+}
+
+#[then(expr = "la partie est à la manche {int}")]
+async fn then_round(world: &mut GameWorld, expected: i64) {
+    let uri = format!("/api/games/{}", world.game_id());
+    world.send("GET", &uri, Some("Conteur"), None).await;
+    assert_eq!(
+        world.body["current_round"], expected,
         "body : {}",
         world.body
     );

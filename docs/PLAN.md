@@ -17,7 +17,7 @@ Le schéma a été créé avant d'implémenter les étapes. Là où le plan ci-d
 - **Le catalogue vit en base, pas dans un fichier JSON** : tables `scripts` et `roles`. `roles` porte l'ordre de nuit
   (`first_night_order`, `other_night_order`), le gabarit d'action (`first_night_action`, `other_night_action`,
   `day_action`, enum `action_kind`) et les consignes au conteur. `games.script_id` est une clé étrangère obligatoire.
-  Les données de Trouble Brewing sont dans `data/scripts/trouble_brewing.json`, insérées par `cargo run --bin seed`
+  Les données de Trouble Brewing sont dans `data/scripts/trouble_brewing.json`, synchronisées au démarrage du serveur (ou via `cargo run --bin seed`)
   (les étapes de nuit sans rôle, comme les infos Sbires et Démon, restent à modéliser).
 - **Répartitions** : table `composition_templates` (5 à 15 joueurs), remplie par la migration.
 - **Phases : un seul enum `game_status`** avec `DISTRIBUTION`, `COUNCIL` et `VOTING`. Il n'y a pas d'enum `day_phase`.
@@ -30,6 +30,23 @@ Le schéma a été créé avant d'implémenter les étapes. Là où le plan ci-d
   colonnes `is_yes` et `used_ghost_vote`. `game_players.has_ghost_vote` remplace `ghost_vote_used`.
 - **Capacités de jour** : table `day_actions`.
 - Noms de colonnes réels : `is_alive`, `seat_position`, `round_number`, `shown_role_id`, `pick_order`, `picked_by`.
+- **Étape 5 faite (sans temps réel)** : `POST /games/{id}/start`, `GET /games/{id}/cards`, `POST /games/{id}/cards/{position}/pick`.
+  Tant que l'écran de composition n'existe pas (étape 2), le lancement tire une **composition par défaut** selon
+  `composition_templates` (Baron et Ivrogne gérés, voir `modules/game/composition.rs`). Les joueurs sans place
+  reçoivent une place dans l'ordre d'arrivée (pas encore de `PUT /seats`).
+- **Outil de dev** : `POST /games/{id}/dev/fill` complète la table avec les comptes `joueur1…` (créés au besoin).
+  La route n'est pas montée quand `ENVIRONMENT=production`.
+- **Étape 6 faite (sans temps réel ni corrections)** : module `modules/night`, table `night_actions` (pas de `night_steps`).
+  Écarts avec le plan ci-dessous :
+  - **Tous les rôles du script** qui se réveillent cette nuit ont une étape, **même absents** (`actor_id` nul) : la maquette
+    C3 (écran 10e) fait « réveiller quand même » pour garder le rythme. L'Ivrogne se réveille comme le rôle qu'il croit avoir.
+  - Étapes sans rôle `minion_info` et `demon_info` à la première nuit, à partir de 7 joueurs. Les activer envoie les
+    messages `TEAM_INFO` (alliés, Démon, 3 bluffs tirés à la première nuit dans `demon_bluffs`).
+  - Statuts : `action_status` (`ACCEPTED` / `MODIFIED` / `IGNORED` au lieu de `DONE`). Le choix d'origine d'un choix
+    modifié va dans l'événement `night_choice_modified`.
+  - Le conteur peut « choisir à la place » : `resolve` avec `Modified` fonctionne aussi depuis `WAITING_PLAYER`.
+  - Routes en plus : `GET /games/{id}/messages`, `POST /games/{id}/messages/{message_id}/read`, `GET /games/{id}/roles`.
+  - Restent à faire : `PUT /players/{player_id}/state` et `POST /status` (corrections).
 
 ## Sommaire
 

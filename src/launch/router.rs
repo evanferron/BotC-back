@@ -1,5 +1,5 @@
 use crate::infra::state::AppState;
-use crate::modules::{auth, game, health, user};
+use crate::modules::{auth, game, health, night, user};
 use axum::Router;
 
 /// Assemble tous les routers des modules en un seul router racine.
@@ -9,5 +9,6 @@ pub fn create_router(state: AppState) -> Router {
         .merge(health::routes())
         .merge(auth::routes(state.clone()))
         .merge(game::routes(state.clone()))
+        .merge(night::routes(state.clone()))
         .merge(user::routes(state))
 }

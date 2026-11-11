@@ -28,3 +28,10 @@ pub struct GameQuery {
     #[validate(range(min = 1, max = 100))]
     pub per_page: Option<i64>,
 }
+
+#[derive(Deserialize, Validate)]
+pub struct GameCardParams {
+    pub id: Uuid,
+    #[validate(range(min = 1, max = 15))]
+    pub position: i32,
+}

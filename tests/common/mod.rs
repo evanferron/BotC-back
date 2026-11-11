@@ -1,3 +1,4 @@
+use app::db::MIGRATIONS;
 use app::infra::config::Config;
 use app::infra::state::AppState;
 use app::{core::middlewares::rate_limit::RateLimitStore, launch::router::create_router};
@@ -7,13 +8,12 @@ use diesel::pg::PgConnection;
 use diesel_async::AsyncPgConnection;
 use diesel_async::pooled_connection::AsyncDieselConnectionManager;
 use diesel_async::pooled_connection::bb8::Pool;
-use diesel_migrations::{EmbeddedMigrations, MigrationHarness, embed_migrations};
+use diesel_migrations::MigrationHarness;
 use tokio::sync::OnceCell;
 
 use std::sync::{Arc, Mutex};
 
 static DB_LOCK: Mutex<()> = Mutex::new(());
-const MIGRATIONS: EmbeddedMigrations = embed_migrations!("./migrations");
 
 static TEST_APP: OnceCell<Router> = OnceCell::const_new();
 
@@ -160,5 +160,8 @@ pub async fn seed_user_and_login(app: &Router, pseudo: &str, password: &str) -> 
         .await
         .unwrap();
     let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
-    json["access_token"].as_str().unwrap().to_string()
+    json["access_token"]
+        .as_str()
+        .unwrap_or_else(|| panic!("connexion de {pseudo} impossible : {json}"))
+        .to_string()
 }
