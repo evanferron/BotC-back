@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS games (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     room_code VARCHAR(10) UNIQUE NOT NULL,
     storyteller_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    script_id VARCHAR(50), -- On le laisse en VARCHAR pour l'instant, on pourra l'améliorer plus tard
+    script_id VARCHAR(50) REFERENCES scripts(id),
     status game_status NOT NULL DEFAULT 'LOBBY',
     current_round INT NOT NULL DEFAULT 0,
     created_at TIMESTAMP NOT NULL DEFAULT NOW(),

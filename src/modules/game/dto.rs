@@ -6,10 +6,6 @@ use validator::Validate;
 
 use crate::db::game::model::{Game, GameStatus};
 
-// ---------------------------------------------------------------------------
-// Response
-// ---------------------------------------------------------------------------
-
 #[derive(Debug, Serialize, ToSchema)]
 pub struct GameResponse {
     pub id: Uuid,
@@ -37,20 +33,12 @@ impl From<Game> for GameResponse {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Create
-// ---------------------------------------------------------------------------
-
 #[derive(Deserialize, ToSchema, Validate)]
 #[serde(deny_unknown_fields)]
 pub struct CreateGameRequest {
     #[validate(length(min = 1, max = 50))]
     pub script_id: Option<String>,
 }
-
-// ---------------------------------------------------------------------------
-// Update
-// ---------------------------------------------------------------------------
 
 #[derive(Deserialize, ToSchema, Validate)]
 #[serde(deny_unknown_fields)]

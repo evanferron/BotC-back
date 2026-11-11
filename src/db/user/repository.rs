@@ -11,12 +11,12 @@ pub struct UserRepository;
 crate::impl_base_repository!(UserRepository, User, crate::db::schema::users, Uuid);
 
 impl UserRepository {
-    pub async fn find_by_email(
+    pub async fn find_by_pseudo(
         conn: &mut AsyncPgConnection,
-        email: &str,
+        pseudo: &str,
     ) -> Result<Option<User>, ApiError> {
         dsl::users
-            .filter(dsl::email.eq(email))
+            .filter(dsl::pseudo.eq(pseudo))
             .first::<User>(conn)
             .await
             .optional()

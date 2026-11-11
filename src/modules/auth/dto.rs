@@ -9,10 +9,10 @@ use validator::Validate;
 #[derive(Deserialize, ToSchema, Validate)]
 #[serde(deny_unknown_fields)]
 pub struct RegisterRequest {
-    /// Adresse email unique de l'utilisateur
+    /// Adresse pseudo unique de l'utilisateur
     #[schema(example = "evan@example.com")]
-    #[validate(email(message = "Invalid email address"))]
-    pub email: String,
+    #[validate(length(min = 5, message = "must be at least 5 characters"))]
+    pub pseudo: String,
 
     /// Mot de passe en clair (haché côté service)
     #[schema(example = "S3cur3P@ssword")]
@@ -50,8 +50,8 @@ pub struct RegisterRequest {
 #[serde(deny_unknown_fields)]
 pub struct LoginRequest {
     #[schema(example = "evan@example.com")]
-    #[validate(email(message = "Invalid email address"))]
-    pub email: String,
+    #[validate(length(min = 5, message = "Invalid email address"))]
+    pub pseudo: String,
 
     #[schema(example = "S3cur3P@ssword")]
     #[validate(length(min = 1, message = "Password is required"))]
@@ -85,7 +85,7 @@ mod tests {
     #[test]
     fn test_register_valid() {
         let req = RegisterRequest {
-            email: "evan@example.com".to_string(),
+            pseudo: "NayvOp".to_string(),
             password: "securepass".to_string(),
             first_name: "Evan".to_string(),
             last_name: "Ferron".to_string(),
@@ -96,7 +96,7 @@ mod tests {
     #[test]
     fn test_register_invalid_email() {
         let req = RegisterRequest {
-            email: "not-an-email".to_string(),
+            pseudo: "no".to_string(),
             password: "securepass".to_string(),
             first_name: "Evan".to_string(),
             last_name: "Ferron".to_string(),
@@ -107,7 +107,7 @@ mod tests {
     #[test]
     fn test_register_password_too_short() {
         let req = RegisterRequest {
-            email: "evan@example.com".to_string(),
+            pseudo: "NayvOp".to_string(),
             password: "short".to_string(),
             first_name: "Evan".to_string(),
             last_name: "Ferron".to_string(),

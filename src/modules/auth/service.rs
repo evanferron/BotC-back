@@ -17,23 +17,21 @@ pub async fn register(
     conn: &mut AsyncPgConnection,
     payload: RegisterRequest,
 ) -> Result<UserResponse, ApiError> {
-    if UserRepository::find_by_email(conn, &payload.email)
+    if UserRepository::find_by_pseudo(conn, &payload.pseudo)
         .await?
         .is_some()
     {
         return Err(ApiError::Conflict(format!(
-            "Email '{}' is already in use",
-            payload.email
+            "Pseudo '{}' is already in use",
+            payload.pseudo
         )));
     }
 
     let hashed_password = hash_password(&payload.password).await?;
     let new_user = NewUser {
         id: Uuid::new_v4(),
-        email: payload.email,
+        pseudo: payload.pseudo,
         password: hashed_password,
-        first_name: payload.first_name,
-        last_name: payload.last_name,
     };
     let user = UserRepository::create(conn, new_user).await?;
     Ok(UserResponse::from(user))
@@ -50,9 +48,9 @@ pub async fn login(
     config: &Config,
     payload: LoginRequest,
 ) -> Result<(LoginResponse, String), ApiError> {
-    let user = UserRepository::find_by_email(conn, &payload.email)
+    let user = UserRepository::find_by_pseudo(conn, &payload.pseudo)
         .await?
-        .ok_or_else(|| ApiError::Authentication("Invalid email or password".to_string()))?;
+        .ok_or_else(|| ApiError::Authentication("Invalid pseudo or password".to_string()))?;
 
     verify_password(&payload.password, &user.password).await?;
 

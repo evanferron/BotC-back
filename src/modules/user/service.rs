@@ -42,9 +42,7 @@ pub async fn update(
     };
 
     let changeset = UserChangeset {
-        email: payload.email,
-        first_name: payload.first_name,
-        last_name: payload.last_name,
+        pseudo: payload.pseudo,
         password: new_password,
     };
     UserRepository::update(conn, id, changeset)

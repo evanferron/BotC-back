@@ -168,7 +168,7 @@ impl IntoResponse for ApiError {
     }
 }
 
-/// ─── Tests unitaires pour ApiError et ErrorResponse ─────────────────────────
+// ─── Tests unitaires pour ApiError et ErrorResponse ─────────────────────────
 
 #[cfg(test)]
 mod tests {

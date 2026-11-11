@@ -14,9 +14,7 @@ use crate::db::user::model::User;
 #[derive(Debug, Serialize, ToSchema)]
 pub struct UserResponse {
     pub id: Uuid,
-    pub email: String,
-    pub first_name: String,
-    pub last_name: String,
+    pub pseudo: String,
     pub created_at: NaiveDateTime,
     pub updated_at: NaiveDateTime,
 }
@@ -25,9 +23,7 @@ impl From<User> for UserResponse {
     fn from(user: User) -> Self {
         Self {
             id: user.id,
-            email: user.email,
-            first_name: user.first_name,
-            last_name: user.last_name,
+            pseudo: user.pseudo,
             created_at: user.created_at,
             updated_at: user.updated_at,
         }
@@ -43,25 +39,13 @@ impl From<User> for UserResponse {
 #[serde(deny_unknown_fields)]
 #[validate(schema(function = "validate_password_change"))]
 pub struct UpdateUserRequest {
-    #[schema(example = "evan@example.com")]
-    #[validate(email(message = "Invalid email address"))]
-    pub email: Option<String>,
-
     #[schema(example = "Evan")]
     #[validate(length(
         min = 1,
         max = 100,
         message = "First name must be between 1 and 100 characters"
     ))]
-    pub first_name: Option<String>,
-
-    #[schema(example = "Ferron")]
-    #[validate(length(
-        min = 1,
-        max = 100,
-        message = "Last name must be between 1 and 100 characters"
-    ))]
-    pub last_name: Option<String>,
+    pub pseudo: Option<String>,
 
     /// Nouveau mot de passe — requiert current_password
     #[validate(length(

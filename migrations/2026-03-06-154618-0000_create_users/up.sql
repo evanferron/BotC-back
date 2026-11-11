@@ -6,16 +6,14 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- Table users
 CREATE TABLE IF NOT EXISTS users (
     id            UUID         PRIMARY KEY DEFAULT uuid_generate_v4(),
-    email         VARCHAR(255) NOT NULL UNIQUE,
+    pseudo        VARCHAR(50)  NOT NULL UNIQUE,
     password      VARCHAR(255) NOT NULL,
-    first_name    VARCHAR(100) NOT NULL,
-    last_name     VARCHAR(100) NOT NULL,
     created_at    TIMESTAMP    NOT NULL DEFAULT NOW(),
     updated_at    TIMESTAMP    NOT NULL DEFAULT NOW()
 );
 
--- Index sur email pour les lookups de login
-CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
+-- Index sur pseudo pour les lookups de login
+CREATE INDEX IF NOT EXISTS idx_users_pseudo ON users(pseudo);
 
 -- Trigger pour mettre à jour updated_at automatiquement
 CREATE OR REPLACE FUNCTION trigger_set_updated_at()
