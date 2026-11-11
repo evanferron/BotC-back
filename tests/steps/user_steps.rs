@@ -18,9 +18,9 @@ use crate::common::{get_test_app, reset_db, seed_user_and_login};
 #[world(init = Self::new)]
 pub struct UsersWorld {
     app: Router,
-    /// Tokens indexés par email
+    /// Tokens indexés par pseudo
     tokens: HashMap<String, String>,
-    /// Email de l'utilisateur actif
+    /// Pseudo de l'utilisateur actif
     current_user: Option<String>,
     /// Dernier code HTTP reçu
     status: u16,
@@ -45,21 +45,21 @@ impl UsersWorld {
     // -----------------------------------------------------------------------
 
     fn current_token(&self) -> String {
-        let email = self
+        let pseudo = self
             .current_user
             .as_deref()
             .expect("Aucun utilisateur courant — appelle d'abord un step Given de login");
         self.tokens
-            .get(email)
+            .get(pseudo)
             .cloned()
-            .unwrap_or_else(|| panic!("Token introuvable pour {email}"))
+            .unwrap_or_else(|| panic!("Token introuvable pour {pseudo}"))
     }
 
-    fn token_for(&self, email: &str) -> String {
+    fn token_for(&self, pseudo: &str) -> String {
         self.tokens
-            .get(email)
+            .get(pseudo)
             .cloned()
-            .unwrap_or_else(|| panic!("Token introuvable pour {email}"))
+            .unwrap_or_else(|| panic!("Token introuvable pour {pseudo}"))
     }
 
     async fn send(&mut self, req: Request<Body>) {
@@ -75,8 +75,8 @@ impl UsersWorld {
         };
     }
 
-    /// Récupère l'id d'un utilisateur par son email via GET /api/users.
-    async fn fetch_user_id(&self, email: &str, token: &str) -> String {
+    /// Récupère l'id d'un utilisateur par son pseudo via GET /api/users.
+    async fn fetch_user_id(&self, pseudo: &str, token: &str) -> String {
         let response = self
             .app
             .clone()
@@ -100,8 +100,8 @@ impl UsersWorld {
             .as_array()
             .unwrap()
             .iter()
-            .find(|u| u["email"] == email)
-            .unwrap_or_else(|| panic!("Utilisateur {email} introuvable dans la liste"))["id"]
+            .find(|u| u["pseudo"] == pseudo)
+            .unwrap_or_else(|| panic!("Utilisateur {pseudo} introuvable dans la liste"))["id"]
             .as_str()
             .unwrap()
             .to_string()
@@ -136,13 +136,11 @@ async fn reset_database(_world: &mut UsersWorld) {
 
 #[given(expr = "je suis connecté en tant que {string} avec le mot de passe {string}")]
 #[when(expr = "je suis connecté en tant que {string} avec le mot de passe {string}")]
-async fn given_logged_in_as(world: &mut UsersWorld, email: String, password: String) {
+async fn given_logged_in_as(world: &mut UsersWorld, pseudo: String, password: String) {
     // Inscription (idempotent — ignorée si l'utilisateur existe déjà)
     let reg_payload = serde_json::json!({
-        "email":      email,
+        "pseudo":      pseudo,
         "password":   password,
-        "first_name": "Test",
-        "last_name":  "User",
     });
     let _ = world
         .app
@@ -158,9 +156,9 @@ async fn given_logged_in_as(world: &mut UsersWorld, email: String, password: Str
         .await
         .unwrap();
 
-    let token = seed_user_and_login(&world.app, &email, &password).await;
-    world.tokens.insert(email.clone(), token);
-    world.current_user = Some(email);
+    let token = seed_user_and_login(&world.app, &pseudo, &password).await;
+    world.tokens.insert(pseudo.clone(), token);
+    world.current_user = Some(pseudo);
 }
 
 // ---------------------------------------------------------------------------
@@ -195,12 +193,12 @@ async fn when_list_users_no_token(world: &mut UsersWorld) {
 
 #[when("je récupère mon profil par son id")]
 async fn when_get_own_profile(world: &mut UsersWorld) {
-    let email = world
+    let pseudo = world
         .current_user
         .clone()
         .expect("Aucun utilisateur courant");
     let token = world.current_token();
-    let user_id = world.fetch_user_id(&email, &token).await;
+    let user_id = world.fetch_user_id(&pseudo, &token).await;
 
     let req = Request::builder()
         .method("GET")
@@ -229,12 +227,12 @@ async fn when_get_user_by_explicit_id(world: &mut UsersWorld, user_id: String) {
 
 #[when(expr = "je modifie mon profil avec:")]
 async fn when_update_own_profile(world: &mut UsersWorld, step: &Step) {
-    let email = world
+    let pseudo = world
         .current_user
         .clone()
         .expect("Aucun utilisateur courant");
     let token = world.current_token();
-    let user_id = world.fetch_user_id(&email, &token).await;
+    let user_id = world.fetch_user_id(&pseudo, &token).await;
 
     let data = table_to_map(step);
     let payload = serde_json::to_value(&data).unwrap();
@@ -250,12 +248,12 @@ async fn when_update_own_profile(world: &mut UsersWorld, step: &Step) {
 }
 
 #[when(expr = "je modifie le profil de {string} avec:")]
-async fn when_update_other_profile(world: &mut UsersWorld, target_email: String, step: &Step) {
+async fn when_update_other_profile(world: &mut UsersWorld, target_pseudo: String, step: &Step) {
     // Le token actif est celui de l'attaquant (current_user)
     let attacker_token = world.current_token();
     // On utilise le token de la cible pour récupérer son id
-    let target_token = world.token_for(&target_email);
-    let target_id = world.fetch_user_id(&target_email, &target_token).await;
+    let target_token = world.token_for(&target_pseudo);
+    let target_id = world.fetch_user_id(&target_pseudo, &target_token).await;
 
     let data = table_to_map(step);
     let payload = serde_json::to_value(&data).unwrap();
@@ -276,12 +274,12 @@ async fn when_update_other_profile(world: &mut UsersWorld, target_email: String,
 
 #[when("je supprime mon compte")]
 async fn when_delete_own_account(world: &mut UsersWorld) {
-    let email = world
+    let pseudo = world
         .current_user
         .clone()
         .expect("Aucun utilisateur courant");
     let token = world.current_token();
-    let user_id = world.fetch_user_id(&email, &token).await;
+    let user_id = world.fetch_user_id(&pseudo, &token).await;
 
     let req = Request::builder()
         .method("DELETE")
@@ -293,10 +291,10 @@ async fn when_delete_own_account(world: &mut UsersWorld) {
 }
 
 #[when(expr = "je supprime le compte de {string}")]
-async fn when_delete_other_account(world: &mut UsersWorld, target_email: String) {
+async fn when_delete_other_account(world: &mut UsersWorld, target_pseudo: String) {
     let attacker_token = world.current_token();
-    let target_token = world.token_for(&target_email);
-    let target_id = world.fetch_user_id(&target_email, &target_token).await;
+    let target_token = world.token_for(&target_pseudo);
+    let target_id = world.fetch_user_id(&target_pseudo, &target_token).await;
 
     let req = Request::builder()
         .method("DELETE")

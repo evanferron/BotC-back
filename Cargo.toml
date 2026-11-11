@@ -43,7 +43,7 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
 
 
 # Database
-diesel = { version = "2.3.7", features = ["postgres", "uuid", "chrono"] }
+diesel = { version = "2.3.7", features = ["postgres", "uuid", "chrono", "serde_json"] }
 diesel-async = { version = "0.8.0", features = ["postgres", "bb8"] }
 diesel_migrations = { version = "2.3.1", features = ["postgres"] }
 

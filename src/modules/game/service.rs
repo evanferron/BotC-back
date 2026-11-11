@@ -38,6 +38,7 @@ pub async fn create(
         storyteller_id: user_id,
         script_id: payload.script_id,
         status: GameStatus::Lobby,
+        player_count: payload.player_count,
         current_round: 0,
     };
     Ok(GameResponse::from(
@@ -68,6 +69,7 @@ pub async fn update(
 
     let changeset = GameChangeset {
         status: payload.status,
+        ..Default::default()
     };
     Ok(GameResponse::from(
         GameRepository::update(conn, id, changeset).await?,

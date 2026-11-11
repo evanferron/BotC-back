@@ -8,10 +8,16 @@ Le front est en React (repo séparé). Le conteur a une interface différente de
 
 ## État actuel (important)
 - Le repo est parti d'un template d'API REST (`rust-api-template`) : auth, users, health sont fonctionnels.
-- Le module `games` est un **squelette non fonctionnel** (TODO partout). Il y a des incohérences connues :
-  - migration `create_games` : colonne `user_id`, mais l'index et `schema.rs` utilisent `storyteller_id` ;
-  - `modules/game/service.rs::create` construit un `NewGame { id, user_id }` qui ne correspond pas à la struct `NewGame`.
-- Il n'y a **pas encore** : joueurs, rôles, scripts, actions de nuit, votes, temps réel (WebSocket).
+- **Tout le monde a un compte** (pseudo + mot de passe), conteur comme joueurs. Il n'y a pas de joueur invité ;
+  `game_players.user_id` est obligatoire. Les utilisateurs n'ont ni email, ni prénom, ni nom.
+- Le schéma de jeu est en place (migrations + modèles + repositories dans `src/db/`), la logique métier reste à écrire :
+  - référentiel : `scripts`, `roles` (avec ordre de nuit et gabarit d'action), `composition_templates` ;
+  - partie : `games` (phase, nombre de joueurs, vainqueur), `game_players`, `game_cards` (composition et pioche) ;
+  - nuit : `night_actions` (une ligne par étape de nuit), `player_messages`, `demon_bluffs`, `player_tokens` ;
+  - jour : `nominations`, `votes`, `day_actions` ;
+  - journal : `game_events`.
+- Le module `games` ne fait encore qu'un CRUD simple. Il n'y a **pas encore** de temps réel (WebSocket).
+- `docs/PLAN.md` décrit le plan d'implémentation. Sa section « Mise à jour du 11/11/2026 » prévaut sur le reste du plan.
 - `docs/IA_CONTEXT.md` et `.github/copilot-instructions.md` décrivent le template et sont en partie périmés
   (modules `post`, config à plat…). **En cas de doute, le code fait foi.**
 
@@ -50,12 +56,16 @@ diesel migration run            # migrations (appliquées aussi au démarrage du
 cargo run --bin server          # API sur http://localhost:8080
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
-cargo test -- --test-threads=1  # obligatoire : tests e2e partagent la DB de test (DATABASE_TEST_URL)
+cargo test --lib --bins -- --test-threads=1   # tests unitaires
+cargo test --test cucumber                      # scénarios e2e (DB de test : DATABASE_TEST_URL)
+# `cargo test -- --test-threads=1` échoue : le runner Cucumber (harness = false) refuse cette option.
 ```
 Coverage (PowerShell) : `.\script\cov.ps1`. Le dev se fait sous Windows (PowerShell) avec l'éditeur Zed.
 
 ## Règles de travail
-- Avant de modifier le schéma : écrire une migration (`up.sql` ET `down.sql`) puis régénérer `schema.rs`.
+- Avant de modifier le schéma : écrire une migration (`up.sql` ET `down.sql`) puis régénérer `schema.rs`
+  (`diesel print-schema > src/db/schema.rs`, la config est dans `diesel.toml`).
+- Les enums Postgres sont en MAJUSCULES : chaque enum Rust `DbEnum` porte `#[DbValueStyle = "SCREAMING_SNAKE_CASE"]`.
 - Ne jamais renvoyer à un joueur l'information d'un autre joueur (rôle, statut caché). **Le serveur filtre**, le client n'est pas de confiance.
 - Ne pas inventer de règles du jeu : voir PRODUCT.md, sinon demander. Les données de rôles/scripts vivent dans des données, pas dans du code éparpillé.
 - Ajouter ou mettre à jour un test Cucumber pour tout nouveau comportement d'API.

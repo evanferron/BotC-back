@@ -29,7 +29,7 @@ Feature: Users
         When je récupère mon profil par son id
         Then le statut de la réponse est 200
         And la réponse contient:
-            | email | getbyid@test.com |
+            | pseudo | getbyid@test.com |
 
     Scenario: Récupérer un utilisateur inexistant retourne 404
         Given je suis connecté en tant que "user@test.com" avec le mot de passe "securepass"
@@ -44,16 +44,16 @@ Feature: Users
     Scenario: Modifier son propre profil avec succès
         Given je suis connecté en tant que "update@test.com" avec le mot de passe "securepass"
         When je modifie mon profil avec:
-            | first_name | Updated |
+            | pseudo | updated_user |
         Then le statut de la réponse est 200
         And la réponse contient:
-            | first_name | Updated |
+            | pseudo | updated_user |
 
     Scenario: Modifier le profil d'un autre utilisateur est interdit
         Given je suis connecté en tant que "user_a@test.com" avec le mot de passe "securepass"
         And je suis connecté en tant que "user_b@test.com" avec le mot de passe "securepass"
         When je modifie le profil de "user_a@test.com" avec:
-            | first_name | Hacked |
+            | pseudo | hacked_user |
         Then le statut de la réponse est 403
 
 

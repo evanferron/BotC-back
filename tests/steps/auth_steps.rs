@@ -88,13 +88,10 @@ fn table_to_map(step: &Step) -> HashMap<String, String> {
 }
 
 /// Construit un payload de registration à partir d'une table.
-/// Les champs first_name / last_name ont des valeurs par défaut si absents.
 fn build_register_payload(data: &HashMap<String, String>) -> serde_json::Value {
     serde_json::json!({
-        "email":      data["email"],
+        "pseudo":      data["pseudo"],
         "password":   data["password"],
-        "first_name": data.get("first_name").map(String::as_str).unwrap_or("Test"),
-        "last_name":  data.get("last_name").map(String::as_str).unwrap_or("User"),
     })
 }
 
@@ -126,7 +123,7 @@ async fn when_register_with(world: &mut AuthWorld, step: &Step) {
     world.post_json("/api/auth/register", payload).await;
 }
 
-/// Deuxième appel à register dans le même scénario (ex. : email dupliqué).
+/// Deuxième appel à register dans le même scénario (ex. : pseudo dupliqué).
 #[when(expr = "je m'enregistre à nouveau avec:")]
 async fn when_register_again_with(world: &mut AuthWorld, step: &Step) {
     let payload = build_register_payload(&table_to_map(step));
@@ -141,7 +138,7 @@ async fn when_register_again_with(world: &mut AuthWorld, step: &Step) {
 async fn when_login_with(world: &mut AuthWorld, step: &Step) {
     let data = table_to_map(step);
     let payload = serde_json::json!({
-        "email":    data["email"],
+        "pseudo":    data["pseudo"],
         "password": data["password"],
     });
     world.post_json("/api/auth/login", payload).await;
@@ -163,7 +160,7 @@ async fn given_registered_and_logged_in(world: &mut AuthWorld, step: &Step) {
 
     // 2. Connexion – le cookie Set-Cookie est stocké dans world.cookie
     let login_payload = serde_json::json!({
-        "email":    data["email"],
+        "pseudo":    data["pseudo"],
         "password": data["password"],
     });
     world.post_json("/api/auth/login", login_payload).await;

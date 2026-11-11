@@ -7,7 +7,7 @@ use crate::db::game::model::Game;
 use crate::db::role::model::Alignment;
 
 /// Modèle Diesel représentant une ligne de la table `game_players`.
-/// `user_id` vaut `None` pour un joueur invité.
+/// Tout joueur a un compte : `user_id` est obligatoire.
 /// Contient des informations secrètes (rôle, alignement) : ne jamais l'exposer tel quel à un autre joueur.
 #[derive(
     Debug, Clone, Serialize, Deserialize, Queryable, Selectable, Identifiable, Associations,
@@ -18,12 +18,17 @@ use crate::db::role::model::Alignment;
 pub struct GamePlayer {
     pub id: Uuid,
     pub game_id: Uuid,
-    pub user_id: Option<Uuid>,
+    pub user_id: Uuid,
+    /// Rôle réel (connu du conteur uniquement).
     pub role_id: Option<String>,
+    /// Rôle affiché au joueur s'il diffère du rôle réel (ex. l'Ivrogne). `None` = identique à `role_id`.
+    pub shown_role_id: Option<String>,
     pub current_alignment: Option<Alignment>,
     pub is_alive: bool,
     pub has_ghost_vote: bool,
     pub seat_position: Option<i32>,
+    /// Ordre de passage pour choisir une carte.
+    pub pick_order: Option<i32>,
     pub joined_at: NaiveDateTime,
 }
 
@@ -34,18 +39,20 @@ pub struct GamePlayer {
 #[diesel(check_for_backend(diesel::pg::Pg))]
 pub struct NewGamePlayer {
     pub game_id: Uuid,
-    pub user_id: Option<Uuid>,
+    pub user_id: Uuid,
     pub seat_position: Option<i32>,
 }
 
 /// Modèle pour les mises à jour partielles (UPDATE).
-/// Seuls les champs `Some` sont mis à jour.
+/// Seuls les champs `Some` sont mis à jour ; `Some(None)` remet la colonne à NULL.
 #[derive(Debug, Default, AsChangeset)]
 #[diesel(table_name = crate::db::schema::game_players)]
 pub struct GamePlayerChangeset {
-    pub role_id: Option<String>,
-    pub current_alignment: Option<Alignment>,
+    pub role_id: Option<Option<String>>,
+    pub shown_role_id: Option<Option<String>>,
+    pub current_alignment: Option<Option<Alignment>>,
     pub is_alive: Option<bool>,
     pub has_ghost_vote: Option<bool>,
-    pub seat_position: Option<i32>,
+    pub seat_position: Option<Option<i32>>,
+    pub pick_order: Option<Option<i32>>,
 }

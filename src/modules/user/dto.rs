@@ -41,9 +41,9 @@ impl From<User> for UserResponse {
 pub struct UpdateUserRequest {
     #[schema(example = "Evan")]
     #[validate(length(
-        min = 1,
-        max = 100,
-        message = "First name must be between 1 and 100 characters"
+        min = 5,
+        max = 50,
+        message = "Pseudo must be between 5 and 50 characters"
     ))]
     pub pseudo: Option<String>,
 

@@ -88,7 +88,7 @@ pub async fn build_test_app() -> Router {
 
 /// Crée un utilisateur et retourne son access token JWT.
 /// Pratique pour les tests de routes protégées.
-pub async fn seed_user_and_login(app: &Router, email: &str, password: &str) -> String {
+pub async fn seed_user_and_login(app: &Router, pseudo: &str, password: &str) -> String {
     use axum::{
         body::Body,
         http::{Request, header},
@@ -97,10 +97,8 @@ pub async fn seed_user_and_login(app: &Router, email: &str, password: &str) -> S
 
     // Register
     let register_body = serde_json::json!({
-        "email": email,
+        "pseudo": pseudo,
         "password": password,
-        "first_name": "Test",
-        "last_name": "User"
     });
 
     app.clone()
@@ -117,7 +115,7 @@ pub async fn seed_user_and_login(app: &Router, email: &str, password: &str) -> S
 
     // Login
     let login_body = serde_json::json!({
-        "email": email,
+        "pseudo": pseudo,
         "password": password,
     });
 

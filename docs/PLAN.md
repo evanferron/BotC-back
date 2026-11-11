@@ -5,6 +5,31 @@ Référence produit : `docs/PRODUCT.md`. Ce plan précise ou remplace certaines 
 
 **Objectif v1 :** un conteur et ses joueurs (comptes ou invités) jouent une partie complète de Trouble Brewing, du lobby à la fin, sur téléphone. Une partie complète est jouable à la fin de l'étape 7 ; l'étape 8 la rend fiable.
 
+## Mise à jour du 11/11/2026 — prévaut sur le reste du plan
+
+Le schéma a été créé avant d'implémenter les étapes. Là où le plan ci-dessous diffère, **ce qui suit et le code font foi**.
+
+- **Pas de joueur invité.** Tout le monde a un compte (pseudo + mot de passe). `game_players.user_id` est obligatoire.
+  Ignorer tout ce qui concerne les invités : `nickname`, `rejoin-code`, `/games/rejoin`, extracteur de JWT optionnel.
+  Le `player_token` de partie reste possible mais n'est plus nécessaire : le JWT du compte + l'`{id}` de la partie suffisent
+  à retrouver le joueur.
+- **Pas de `first_name` / `last_name`** : le pseudo du compte est le nom affiché en partie.
+- **Le catalogue vit en base, pas dans un fichier JSON** : tables `scripts` et `roles`. `roles` porte l'ordre de nuit
+  (`first_night_order`, `other_night_order`), le gabarit d'action (`first_night_action`, `other_night_action`,
+  `day_action`, enum `action_kind`) et les consignes au conteur. `games.script_id` est une clé étrangère obligatoire.
+  Les données de Trouble Brewing restent à insérer (migration de données ou seed).
+- **Répartitions** : table `composition_templates` (5 à 15 joueurs), remplie par la migration.
+- **Phases : un seul enum `game_status`** avec `DISTRIBUTION`, `COUNCIL` et `VOTING`. Il n'y a pas d'enum `day_phase`.
+- **`night_actions` joue le rôle de `night_steps`** : une ligne par étape (`step_order`, `role_id`, `actor_id` nullable,
+  `action_kind`, `status` enum `action_status`, cibles `target_id`/`second_target_id`/`target_role_id`, `storyteller_note`).
+  Si le conteur modifie un choix, les cibles contiennent la version finale et le choix d'origine va dans `game_events`.
+- **Messages du conteur** : table `player_messages` (enum `message_kind`), en plus du journal `game_events`.
+- **Statuts cachés** : table `player_tokens` (déjà existante) plutôt qu'une colonne `statuses` JSONB.
+- **Votes** : la table `votes` a un `id` UUID (pour les macros de repository) et une contrainte unique `(nomination_id, voter_id)` ;
+  colonnes `is_yes` et `used_ghost_vote`. `game_players.has_ghost_vote` remplace `ghost_vote_used`.
+- **Capacités de jour** : table `day_actions`.
+- Noms de colonnes réels : `is_alive`, `seat_position`, `round_number`, `shown_role_id`, `pick_order`, `picked_by`.
+
 ## Sommaire
 
 1. [Vue d'ensemble](#1-vue-densemble)

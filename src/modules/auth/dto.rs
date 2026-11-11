@@ -9,9 +9,13 @@ use validator::Validate;
 #[derive(Deserialize, ToSchema, Validate)]
 #[serde(deny_unknown_fields)]
 pub struct RegisterRequest {
-    /// Adresse pseudo unique de l'utilisateur
-    #[schema(example = "evan@example.com")]
-    #[validate(length(min = 5, message = "must be at least 5 characters"))]
+    /// Pseudo unique de l'utilisateur, affiché aux autres joueurs
+    #[schema(example = "Evan")]
+    #[validate(length(
+        min = 5,
+        max = 50,
+        message = "Pseudo must be between 5 and 50 characters"
+    ))]
     pub pseudo: String,
 
     /// Mot de passe en clair (haché côté service)
@@ -22,24 +26,6 @@ pub struct RegisterRequest {
         message = "Password must be between 8 and 100 characters"
     ))]
     pub password: String,
-
-    /// Prénom affiché
-    #[schema(example = "Evan")]
-    #[validate(length(
-        min = 1,
-        max = 100,
-        message = "First name must be between 1 and 100 characters"
-    ))]
-    pub first_name: String,
-
-    /// Nom de famille
-    #[schema(example = "Ferron")]
-    #[validate(length(
-        min = 1,
-        max = 100,
-        message = "Last name must be between 1 and 100 characters"
-    ))]
-    pub last_name: String,
 }
 
 // ---------------------------------------------------------------------------
@@ -49,8 +35,8 @@ pub struct RegisterRequest {
 #[derive(Deserialize, ToSchema, Validate)]
 #[serde(deny_unknown_fields)]
 pub struct LoginRequest {
-    #[schema(example = "evan@example.com")]
-    #[validate(length(min = 5, message = "Invalid email address"))]
+    #[schema(example = "Evan")]
+    #[validate(length(min = 1, message = "Pseudo is required"))]
     pub pseudo: String,
 
     #[schema(example = "S3cur3P@ssword")]
@@ -87,19 +73,15 @@ mod tests {
         let req = RegisterRequest {
             pseudo: "NayvOp".to_string(),
             password: "securepass".to_string(),
-            first_name: "Evan".to_string(),
-            last_name: "Ferron".to_string(),
         };
         assert!(req.validate().is_ok());
     }
 
     #[test]
-    fn test_register_invalid_email() {
+    fn test_register_pseudo_too_short() {
         let req = RegisterRequest {
             pseudo: "no".to_string(),
             password: "securepass".to_string(),
-            first_name: "Evan".to_string(),
-            last_name: "Ferron".to_string(),
         };
         assert!(req.validate().is_err());
     }
@@ -109,8 +91,6 @@ mod tests {
         let req = RegisterRequest {
             pseudo: "NayvOp".to_string(),
             password: "short".to_string(),
-            first_name: "Evan".to_string(),
-            last_name: "Ferron".to_string(),
         };
         assert!(req.validate().is_err());
     }

@@ -1,3 +1,4 @@
+use crate::db::role::model::Alignment;
 use crate::db::user::model::User;
 use chrono::NaiveDateTime;
 use diesel::prelude::*;
@@ -17,9 +18,13 @@ pub struct Game {
     pub id: Uuid,
     pub room_code: String,
     pub storyteller_id: Uuid,
-    pub script_id: Option<String>,
+    pub script_id: String,
     pub status: GameStatus,
+    /// Nombre de joueurs prévu par la composition.
+    pub player_count: i32,
     pub current_round: i32,
+    /// Camp vainqueur, renseigné à la fin de la partie.
+    pub winner: Option<Alignment>,
     pub created_at: NaiveDateTime,
     pub updated_at: NaiveDateTime,
 }
@@ -32,27 +37,43 @@ pub struct Game {
 pub struct NewGame {
     pub room_code: String,
     pub storyteller_id: Uuid,
-    pub script_id: Option<String>,
+    pub script_id: String,
     pub status: GameStatus,
+    pub player_count: i32,
     pub current_round: i32,
 }
 
 /// Modèle pour les mises à jour partielles (UPDATE).
 /// Tous les champs sont optionnels — seuls les champs Some sont mis à jour.
-#[derive(Debug, AsChangeset)]
+/// `winner: Some(None)` remet le vainqueur à NULL.
+#[derive(Debug, Default, AsChangeset)]
 #[diesel(table_name = crate::db::schema::games)]
 pub struct GameChangeset {
-    // TODO: ajoute les champs modifiables
     pub status: Option<GameStatus>,
+    pub player_count: Option<i32>,
+    pub current_round: Option<i32>,
+    pub winner: Option<Option<Alignment>>,
 }
 
-#[derive(Debug, Clone, PartialEq, DbEnum, serde::Serialize, serde::Deserialize, ToSchema)]
+/// Phase de la partie (enum PostgreSQL `game_status`), dans l'ordre du déroulé.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, DbEnum, Serialize, Deserialize, ToSchema)]
 #[ExistingTypePath = "crate::db::schema::sql_types::GameStatus"]
 #[DbValueStyle = "SCREAMING_SNAKE_CASE"]
 pub enum GameStatus {
+    /// Les joueurs rejoignent avec le code de partie.
     Lobby,
+    /// Chaque joueur choisit une carte face cachée, à tour de rôle.
+    Distribution,
+    /// Première nuit.
     FirstNight,
+    /// Jour, discussion libre.
     Day,
+    /// Le conteur a convoqué le conseil (nominations).
+    Council,
+    /// Un vote est ouvert sur une nomination.
+    Voting,
+    /// Nuits suivantes.
     Night,
+    /// Partie terminée.
     Ended,
 }
