@@ -12,11 +12,16 @@ Le front est en React (repo séparé). Le conteur a une interface différente de
   `game_players.user_id` est obligatoire. Les utilisateurs n'ont ni email, ni prénom, ni nom.
 - Le schéma de jeu est en place (migrations + modèles + repositories dans `src/db/`), la logique métier reste à écrire :
   - référentiel : `scripts`, `roles` (avec ordre de nuit et gabarit d'action), `composition_templates` ;
+    scripts et rôles sont remplis par le seeder (`src/seed/`) depuis `data/scripts/*.json` ;
   - partie : `games` (phase, nombre de joueurs, vainqueur), `game_players`, `game_cards` (composition et pioche) ;
   - nuit : `night_actions` (une ligne par étape de nuit), `player_messages`, `demon_bluffs`, `player_tokens` ;
   - jour : `nominations`, `votes`, `day_actions` ;
   - journal : `game_events`.
-- Le module `games` ne fait encore qu'un CRUD simple. Il n'y a **pas encore** de temps réel (WebSocket).
+- Le module `games` gère la création (CRUD) et le lobby : rejoindre par code, liste des joueurs, quitter, exclure
+  (étape 3 du plan, adaptée : pas d'invité ni de `player_token`). Une partie n'est visible que de ses membres.
+  Il n'y a **pas encore** de temps réel (WebSocket).
+- Tests Cucumber : entre deux scénarios qui touchent aux enums Postgres, vider les tables (`clean_db`) plutôt que
+  rejouer les migrations (`reset_db`), sinon le pool de test garde d'anciens OID de types en cache.
 - `docs/PLAN.md` décrit le plan d'implémentation. Sa section « Mise à jour du 11/11/2026 » prévaut sur le reste du plan.
 - `docs/IA_CONTEXT.md` et `.github/copilot-instructions.md` décrivent le template et sont en partie périmés
   (modules `post`, config à plat…). **En cas de doute, le code fait foi.**
@@ -53,6 +58,7 @@ Routes montées sous `/api`. CORS : `FRONTEND_URL` (défaut `http://localhost:51
 ```bash
 docker-compose up -d            # PostgreSQL (dev + test)
 diesel migration run            # migrations (appliquées aussi au démarrage du serveur)
+cargo run --bin seed            # scripts et rôles (data/scripts/*.json), idempotent
 cargo run --bin server          # API sur http://localhost:8080
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check

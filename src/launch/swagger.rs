@@ -3,7 +3,13 @@ use utoipa::OpenApi;
 use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme};
 
 use crate::core::errors::ErrorResponse;
+use crate::db::game::model::GameStatus;
+use crate::db::role::model::Alignment;
 use crate::modules::auth::dto::{LoginRequest, LoginResponse, RefreshResponse, RegisterRequest};
+use crate::modules::game::dto::{
+    CreateGameRequest, GameResponse, JoinGameRequest, JoinGameResponse, PlayerResponse,
+    UpdateGameRequest,
+};
 use crate::modules::health::dto::HealthResponse;
 use crate::modules::user::dto::{UpdateUserRequest, UserResponse};
 
@@ -18,7 +24,16 @@ use crate::modules::user::dto::{UpdateUserRequest, UserResponse};
         crate::modules::user::handler::get_by_id,
         crate::modules::user::handler::update,
         crate::modules::user::handler::delete,
-        crate::modules::auth::handler::logout
+        crate::modules::auth::handler::logout,
+        crate::modules::game::handler::get_all,
+        crate::modules::game::handler::get_by_id,
+        crate::modules::game::handler::create,
+        crate::modules::game::handler::update,
+        crate::modules::game::handler::delete,
+        crate::modules::game::handler::join,
+        crate::modules::game::handler::get_players,
+        crate::modules::game::handler::leave,
+        crate::modules::game::handler::kick_player
     ),
     components(
         schemas(
@@ -30,12 +45,21 @@ use crate::modules::user::dto::{UpdateUserRequest, UserResponse};
             RefreshResponse,
             UserResponse,
             UpdateUserRequest,
+            GameStatus,
+            Alignment,
+            GameResponse,
+            CreateGameRequest,
+            UpdateGameRequest,
+            JoinGameRequest,
+            JoinGameResponse,
+            PlayerResponse,
         )
     ),
     tags(
         (name = "health", description = "Vérification de l'état du serveur"),
         (name = "auth",   description = "Authentification et gestion des tokens"),
         (name = "users",  description = "Gestion des utilisateurs"),
+        (name = "games",  description = "Parties et lobby"),
     ),
     info(
         title = "API Template",
@@ -125,13 +149,14 @@ mod tests {
         assert!(tags.contains(&"health"), "tag 'health' manquant");
         assert!(tags.contains(&"auth"), "tag 'auth' manquant");
         assert!(tags.contains(&"users"), "tag 'users' manquant");
+        assert!(tags.contains(&"games"), "tag 'games' manquant");
     }
 
     #[test]
     fn test_openapi_tag_count() {
         let doc = build_doc();
         let count = doc.tags.as_deref().unwrap_or_default().len();
-        assert_eq!(count, 3);
+        assert_eq!(count, 4);
     }
 
     // ─── Paths ───────────────────────────────────────────────────────────────
@@ -231,7 +256,8 @@ mod tests {
             .unwrap();
 
         assert!(
-            matches!(scheme, SecurityScheme::Http(_)),
+            // utoipa 6 : les schémas de sécurité sont des `RefOr<SecurityScheme>`
+            matches!(scheme, utoipa::openapi::RefOr::T(SecurityScheme::Http(_))),
             "le schéma devrait être Http"
         );
     }

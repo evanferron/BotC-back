@@ -5,8 +5,11 @@ use crate::core::repository::PaginationParams;
 use crate::core::validator::{ValidatedJson, ValidatedPath, ValidatedQuery};
 use crate::infra::state::AppState;
 use crate::modules::auth::helpers::Claims;
-use crate::modules::game::dto::{CreateGameRequest, GameResponse, UpdateGameRequest};
-use crate::modules::game::params::{GameIdParams, GameQuery};
+use crate::modules::game::dto::{
+    CreateGameRequest, GameResponse, JoinGameRequest, JoinGameResponse, PlayerResponse,
+    UpdateGameRequest,
+};
+use crate::modules::game::params::{GameIdParams, GamePlayerParams, GameQuery};
 use crate::modules::game::service;
 
 #[utoipa::path(
@@ -33,6 +36,7 @@ pub async fn get_all(
     ))
 }
 
+/// Partie réservée à ses membres (conteur ou joueur) : 404 pour les autres.
 #[utoipa::path(
     get, path = "/api/games/{id}", tag = "games",
     security(("bearer_auth" = [])),
@@ -46,11 +50,13 @@ pub async fn get_all(
 )]
 pub async fn get_by_id(
     State(state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
     ValidatedPath(params): ValidatedPath<GameIdParams>,
 ) -> Result<Json<GameResponse>, ApiError> {
     let mut conn = state.pool.get().await.map_err(ApiError::from)?;
-    Ok(Json(service::get_by_id(&mut conn, params.id).await?))
+    Ok(Json(
+        service::get_by_id(&mut conn, params.id, claims.sub).await?,
+    ))
 }
 
 #[utoipa::path(
@@ -117,5 +123,104 @@ pub async fn delete(
 ) -> Result<StatusCode, ApiError> {
     let mut conn = state.pool.get().await.map_err(ApiError::from)?;
     service::delete(&mut conn, params.id, claims.sub).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+// ---------------------------------------------------------------------------
+// Lobby
+// ---------------------------------------------------------------------------
+
+/// Rejoint une partie avec son code. Idempotent : un joueur déjà inscrit retrouve sa place.
+#[utoipa::path(
+    post, path = "/api/games/join", tag = "games",
+    security(("bearer_auth" = [])),
+    request_body = JoinGameRequest,
+    responses(
+        (status = 200, description = "Partie rejointe (ou déjà rejointe)", body = JoinGameResponse),
+        (status = 400, body = ErrorResponse),
+        (status = 401, body = ErrorResponse),
+        (status = 404, description = "Aucune partie avec ce code", body = ErrorResponse),
+        (status = 409, description = "Partie lancée, pleine, ou conteur de la partie", body = ErrorResponse),
+    )
+)]
+pub async fn join(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    ValidatedJson(payload): ValidatedJson<JoinGameRequest>,
+) -> Result<Json<JoinGameResponse>, ApiError> {
+    let mut conn = state.pool.get().await.map_err(ApiError::from)?;
+    Ok(Json(service::join(&mut conn, claims.sub, payload).await?))
+}
+
+/// Joueurs de la partie, dans l'ordre d'arrivée (vue publique, sans rôle).
+#[utoipa::path(
+    get, path = "/api/games/{id}/players", tag = "games",
+    security(("bearer_auth" = [])),
+    params(("id" = uuid::Uuid, Path, description = "UUID du game")),
+    responses(
+        (status = 200, body = Vec<PlayerResponse>),
+        (status = 400, body = ErrorResponse),
+        (status = 401, body = ErrorResponse),
+        (status = 404, body = ErrorResponse),
+    )
+)]
+pub async fn get_players(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    ValidatedPath(params): ValidatedPath<GameIdParams>,
+) -> Result<Json<Vec<PlayerResponse>>, ApiError> {
+    let mut conn = state.pool.get().await.map_err(ApiError::from)?;
+    Ok(Json(
+        service::get_players(&mut conn, params.id, claims.sub).await?,
+    ))
+}
+
+/// Le joueur connecté quitte la partie (avant son lancement uniquement).
+#[utoipa::path(
+    post, path = "/api/games/{id}/leave", tag = "games",
+    security(("bearer_auth" = [])),
+    params(("id" = uuid::Uuid, Path, description = "UUID du game")),
+    responses(
+        (status = 204, description = "Partie quittée"),
+        (status = 400, body = ErrorResponse),
+        (status = 401, body = ErrorResponse),
+        (status = 404, body = ErrorResponse),
+        (status = 409, description = "Partie lancée, ou conteur de la partie", body = ErrorResponse),
+    )
+)]
+pub async fn leave(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    ValidatedPath(params): ValidatedPath<GameIdParams>,
+) -> Result<StatusCode, ApiError> {
+    let mut conn = state.pool.get().await.map_err(ApiError::from)?;
+    service::leave(&mut conn, params.id, claims.sub).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Le conteur exclut un joueur (avant le lancement uniquement).
+#[utoipa::path(
+    delete, path = "/api/games/{id}/players/{player_id}", tag = "games",
+    security(("bearer_auth" = [])),
+    params(
+        ("id" = uuid::Uuid, Path, description = "UUID du game"),
+        ("player_id" = uuid::Uuid, Path, description = "UUID du joueur"),
+    ),
+    responses(
+        (status = 204, description = "Joueur exclu"),
+        (status = 400, body = ErrorResponse),
+        (status = 401, body = ErrorResponse),
+        (status = 403, description = "Réservé au conteur", body = ErrorResponse),
+        (status = 404, body = ErrorResponse),
+        (status = 409, description = "Partie déjà lancée", body = ErrorResponse),
+    )
+)]
+pub async fn kick_player(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    ValidatedPath(params): ValidatedPath<GamePlayerParams>,
+) -> Result<StatusCode, ApiError> {
+    let mut conn = state.pool.get().await.map_err(ApiError::from)?;
+    service::kick_player(&mut conn, params.id, params.player_id, claims.sub).await?;
     Ok(StatusCode::NO_CONTENT)
 }

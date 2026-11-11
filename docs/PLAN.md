@@ -17,7 +17,8 @@ Le schéma a été créé avant d'implémenter les étapes. Là où le plan ci-d
 - **Le catalogue vit en base, pas dans un fichier JSON** : tables `scripts` et `roles`. `roles` porte l'ordre de nuit
   (`first_night_order`, `other_night_order`), le gabarit d'action (`first_night_action`, `other_night_action`,
   `day_action`, enum `action_kind`) et les consignes au conteur. `games.script_id` est une clé étrangère obligatoire.
-  Les données de Trouble Brewing restent à insérer (migration de données ou seed).
+  Les données de Trouble Brewing sont dans `data/scripts/trouble_brewing.json`, insérées par `cargo run --bin seed`
+  (les étapes de nuit sans rôle, comme les infos Sbires et Démon, restent à modéliser).
 - **Répartitions** : table `composition_templates` (5 à 15 joueurs), remplie par la migration.
 - **Phases : un seul enum `game_status`** avec `DISTRIBUTION`, `COUNCIL` et `VOTING`. Il n'y a pas d'enum `day_phase`.
 - **`night_actions` joue le rôle de `night_steps`** : une ligne par étape (`step_order`, `role_id`, `actor_id` nullable,

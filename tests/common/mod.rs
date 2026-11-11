@@ -55,6 +55,30 @@ pub fn reset_db() {
 
     conn.run_pending_migrations(MIGRATIONS)
         .expect("Failed to run migrations on test DB");
+
+    // Données de référence (scripts, rôles), comme `cargo run --bin seed`
+    app::seed::seed_reference_data(&mut conn).expect("Failed to seed test DB");
+}
+
+/// Vide les données créées par les scénarios (comptes, parties et tout ce qui en dépend)
+/// sans rejouer les migrations.
+///
+/// À préférer à `reset_db` entre deux scénarios qui touchent aux enums Postgres :
+/// rejouer les migrations recrée les types (`game_status`…) avec de nouveaux OID, alors que
+/// les connexions du pool de test, partagé, gardent les anciens en cache (erreur 500).
+/// Les données de référence (scripts, compositions) sont conservées.
+pub fn clean_db() {
+    use diesel::RunQueryDsl;
+
+    let _guard = DB_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+
+    let db_url = test_db_url();
+    let mut conn =
+        PgConnection::establish(&db_url).expect("Failed to connect to test DB for cleanup");
+
+    diesel::sql_query("TRUNCATE users, games CASCADE")
+        .execute(&mut conn)
+        .expect("Failed to clean test DB");
 }
 
 pub fn test_config() -> Config {

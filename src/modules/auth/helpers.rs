@@ -60,8 +60,10 @@ pub fn create_token(user_id: Uuid, secret: &str, expiration: u32) -> Result<Stri
 /// Vérifie et décode un access token JWT.
 /// Retourne les `Claims` si le token est valide et non expiré.
 pub fn verify_token(token: &str, secret: &str) -> Result<Claims, ApiError> {
-    let mut validation = Validation::default();
-    validation.leeway = 0;
+    let validation = Validation {
+        leeway: 0,
+        ..Default::default()
+    };
     let token_data: TokenData<Claims> = decode(
         token,
         &DecodingKey::from_secret(secret.as_bytes()),
@@ -109,8 +111,10 @@ pub fn create_refresh_token(
 
 /// Vérifie et décode un refresh token JWT.
 pub fn verify_refresh_token(token: &str, secret: &str) -> Result<RefreshClaims, ApiError> {
-    let mut validation = Validation::default();
-    validation.leeway = 0;
+    let validation = Validation {
+        leeway: 0,
+        ..Default::default()
+    };
 
     let token_data: TokenData<RefreshClaims> = decode(
         token,

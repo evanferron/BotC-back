@@ -1,0 +1,197 @@
+{
+  "id": "trouble_brewing",
+  "name": "Trouble Brewing",
+  "description": "Script de départ : 13 Villageois, 4 Étrangers, 4 Sbires, 1 Démon.",
+  "roles": [
+    {
+      "id": "washerwoman",
+      "name": "Lavandière",
+      "character_type": "Townsfolk",
+      "ability": "La première nuit, vous apprenez qu'un joueur parmi deux est un Villageois précis.",
+      "first_night_order": 20,
+      "first_night_action": "Confirm",
+      "first_night_reminder": "Montrer le jeton d'un Villageois en jeu et désigner deux joueurs, dont celui qui l'a."
+    },
+    {
+      "id": "librarian",
+      "name": "Bibliothécaire",
+      "character_type": "Townsfolk",
+      "ability": "La première nuit, vous apprenez qu'un joueur parmi deux est un Étranger précis, ou qu'aucun Étranger n'est en jeu.",
+      "first_night_order": 30,
+      "first_night_action": "Confirm",
+      "first_night_reminder": "Montrer le jeton d'un Étranger en jeu et désigner deux joueurs, dont celui qui l'a. Sans Étranger : montrer zéro."
+    },
+    {
+      "id": "investigator",
+      "name": "Enquêteur",
+      "character_type": "Townsfolk",
+      "ability": "La première nuit, vous apprenez qu'un joueur parmi deux est un Sbire précis.",
+      "first_night_order": 40,
+      "first_night_action": "Confirm",
+      "first_night_reminder": "Montrer le jeton d'un Sbire en jeu et désigner deux joueurs, dont celui qui l'a."
+    },
+    {
+      "id": "chef",
+      "name": "Cuisinier",
+      "character_type": "Townsfolk",
+      "ability": "La première nuit, vous apprenez combien de paires de joueurs mauvais sont assis côte à côte.",
+      "first_night_order": 50,
+      "first_night_action": "Confirm",
+      "first_night_reminder": "Donner le nombre de paires de voisins mauvais."
+    },
+    {
+      "id": "empath",
+      "name": "Empathique",
+      "character_type": "Townsfolk",
+      "ability": "Chaque nuit, vous apprenez combien de vos deux voisins vivants sont mauvais.",
+      "first_night_order": 60,
+      "other_night_order": 60,
+      "first_night_action": "Confirm",
+      "other_night_action": "Confirm",
+      "first_night_reminder": "Donner le nombre de voisins vivants mauvais (0, 1 ou 2).",
+      "other_night_reminder": "Donner le nombre de voisins vivants mauvais (0, 1 ou 2)."
+    },
+    {
+      "id": "fortune_teller",
+      "name": "Diseuse de bonne aventure",
+      "character_type": "Townsfolk",
+      "ability": "Chaque nuit, vous désignez deux joueurs et apprenez si l'un d'eux est le Démon. Un joueur bon passe à tort pour le Démon à vos yeux.",
+      "first_night_order": 70,
+      "other_night_order": 70,
+      "first_night_action": "ChooseTwoPlayers",
+      "other_night_action": "ChooseTwoPlayers",
+      "first_night_reminder": "Avant la nuit, choisir le joueur bon qui leurre la Diseuse. Répondre oui si l'un des deux est le Démon ou le leurre.",
+      "other_night_reminder": "Répondre oui si l'un des deux joueurs désignés est le Démon ou le leurre."
+    },
+    {
+      "id": "undertaker",
+      "name": "Croque-mort",
+      "character_type": "Townsfolk",
+      "ability": "Chaque nuit sauf la première, vous apprenez le rôle du joueur exécuté pendant la journée.",
+      "other_night_order": 80,
+      "other_night_action": "Confirm",
+      "other_night_reminder": "Si un joueur a été exécuté aujourd'hui, montrer son rôle."
+    },
+    {
+      "id": "monk",
+      "name": "Moine",
+      "character_type": "Townsfolk",
+      "ability": "Chaque nuit sauf la première, vous protégez un autre joueur du Démon jusqu'à l'aube.",
+      "other_night_order": 20,
+      "other_night_action": "ChooseOnePlayer",
+      "other_night_reminder": "Le joueur choisi (pas le Moine lui-même) est protégé du Démon cette nuit."
+    },
+    {
+      "id": "ravenkeeper",
+      "name": "Gardien des corbeaux",
+      "character_type": "Townsfolk",
+      "ability": "Si vous mourez pendant la nuit, vous vous réveillez pour désigner un joueur et apprendre son rôle.",
+      "other_night_order": 50,
+      "other_night_action": "ChooseOnePlayer",
+      "other_night_reminder": "Seulement s'il est mort cette nuit : il désigne un joueur, lui montrer le rôle de ce joueur."
+    },
+    {
+      "id": "virgin",
+      "name": "Vierge",
+      "character_type": "Townsfolk",
+      "ability": "La première fois que vous êtes nommée, si le joueur qui vous nomme est un Villageois, il est exécuté sur-le-champ."
+    },
+    {
+      "id": "slayer",
+      "name": "Tueur",
+      "character_type": "Townsfolk",
+      "ability": "Une fois par partie, pendant le jour, vous désignez publiquement un joueur : si c'est le Démon, il meurt.",
+      "day_action": "ChooseOnePlayer"
+    },
+    {
+      "id": "soldier",
+      "name": "Soldat",
+      "character_type": "Townsfolk",
+      "ability": "Le Démon ne peut pas vous tuer."
+    },
+    {
+      "id": "mayor",
+      "name": "Maire",
+      "character_type": "Townsfolk",
+      "ability": "S'il ne reste que trois joueurs en vie et que la journée passe sans exécution, votre équipe gagne. Si vous deviez mourir la nuit, un autre joueur peut mourir à votre place."
+    },
+    {
+      "id": "butler",
+      "name": "Majordome",
+      "character_type": "Outsider",
+      "ability": "Chaque nuit, vous choisissez un maître (pas vous) : le lendemain, vous ne pouvez voter que si votre maître vote aussi.",
+      "first_night_order": 80,
+      "other_night_order": 90,
+      "first_night_action": "ChooseOnePlayer",
+      "other_night_action": "ChooseOnePlayer",
+      "first_night_reminder": "Le joueur choisi devient le maître du Majordome jusqu'à la nuit suivante.",
+      "other_night_reminder": "Le joueur choisi devient le maître du Majordome jusqu'à la nuit suivante."
+    },
+    {
+      "id": "drunk",
+      "name": "Ivrogne",
+      "character_type": "Outsider",
+      "ability": "Vous ignorez être l'Ivrogne : vous croyez être un Villageois, mais votre capacité ne fonctionne pas."
+    },
+    {
+      "id": "recluse",
+      "name": "Reclus",
+      "character_type": "Outsider",
+      "ability": "Vous pouvez passer pour un joueur mauvais, voire pour un Sbire ou le Démon, même une fois mort."
+    },
+    {
+      "id": "saint",
+      "name": "Saint",
+      "character_type": "Outsider",
+      "ability": "Si vous êtes exécuté, votre équipe perd."
+    },
+    {
+      "id": "poisoner",
+      "name": "Empoisonneur",
+      "character_type": "Minion",
+      "ability": "Chaque nuit, vous empoisonnez un joueur : sa capacité ne fonctionne pas cette nuit-là ni le jour suivant.",
+      "first_night_order": 10,
+      "other_night_order": 10,
+      "first_night_action": "ChooseOnePlayer",
+      "other_night_action": "ChooseOnePlayer",
+      "first_night_reminder": "Le joueur choisi est empoisonné jusqu'au crépuscule suivant.",
+      "other_night_reminder": "Le joueur choisi est empoisonné jusqu'au crépuscule suivant."
+    },
+    {
+      "id": "spy",
+      "name": "Espion",
+      "character_type": "Minion",
+      "ability": "Chaque nuit, vous consultez le grimoire. Vous pouvez passer pour un joueur bon, voire pour un Villageois ou un Étranger, même une fois mort.",
+      "first_night_order": 90,
+      "other_night_order": 100,
+      "first_night_action": "Confirm",
+      "other_night_action": "Confirm",
+      "first_night_reminder": "Montrer le grimoire à l'Espion aussi longtemps qu'il le souhaite.",
+      "other_night_reminder": "Montrer le grimoire à l'Espion aussi longtemps qu'il le souhaite."
+    },
+    {
+      "id": "scarlet_woman",
+      "name": "Femme écarlate",
+      "character_type": "Minion",
+      "ability": "S'il reste au moins cinq joueurs en vie quand le Démon meurt, vous devenez le Démon.",
+      "other_night_order": 30,
+      "other_night_action": "Confirm",
+      "other_night_reminder": "Seulement si elle est devenue le Démon aujourd'hui : lui montrer son nouveau rôle."
+    },
+    {
+      "id": "baron",
+      "name": "Baron",
+      "character_type": "Minion",
+      "ability": "La partie compte deux Étrangers de plus que prévu."
+    },
+    {
+      "id": "imp",
+      "name": "Diable",
+      "character_type": "Demon",
+      "ability": "Chaque nuit sauf la première, vous désignez un joueur : il meurt. Si vous vous désignez vous-même, un Sbire devient le Diable.",
+      "other_night_order": 40,
+      "other_night_action": "ChooseOnePlayer",
+      "other_night_reminder": "Le joueur choisi meurt. S'il s'agit du Diable lui-même, un Sbire vivant devient le Diable : le réveiller pour le lui montrer."
+    }
+  ]
+}

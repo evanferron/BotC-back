@@ -1,9 +1,12 @@
-use diesel::{ExpressionMethods, QueryDsl, SelectableHelper};
+use diesel::{
+    BoolExpressionMethods, ExpressionMethods, OptionalExtension, QueryDsl, SelectableHelper,
+};
 use diesel_async::{AsyncPgConnection, RunQueryDsl};
 use uuid::Uuid;
 
 use crate::core::errors::ApiError;
 use crate::db::game::model::{Game, GameChangeset, NewGame};
+use crate::db::schema::game_players;
 use crate::db::schema::games::dsl;
 
 // ---------------------------------------------------------------------------
@@ -34,18 +37,56 @@ impl GameRepository {
             .map_err(ApiError::from)
     }
 
+    /// Parties dont le compte est membre : conteur ou joueur.
     pub async fn find_paginated_by_user(
         conn: &mut AsyncPgConnection,
         user_id: Uuid,
         params: crate::core::repository::PaginationParams,
     ) -> Result<Vec<Game>, ApiError> {
+        let joined_games = game_players::table
+            .filter(game_players::user_id.eq(user_id))
+            .select(game_players::game_id);
+
         dsl::games
-            .filter(dsl::storyteller_id.eq(user_id))
+            .filter(
+                dsl::storyteller_id
+                    .eq(user_id)
+                    .or(dsl::id.eq_any(joined_games)),
+            )
             .order(dsl::created_at.desc())
             .limit(params.per_page)
             .offset(params.offset())
             .load::<Game>(conn)
             .await
+            .map_err(ApiError::from)
+    }
+
+    /// Partie par son code, verrouillée (`SELECT ... FOR UPDATE`) jusqu'à la fin de la transaction :
+    /// les actions concurrentes sur une même partie (rejoindre, quitter…) sont ainsi sérialisées.
+    pub async fn find_by_room_code_for_update(
+        conn: &mut AsyncPgConnection,
+        room_code: &str,
+    ) -> Result<Option<Game>, ApiError> {
+        dsl::games
+            .filter(dsl::room_code.eq(room_code))
+            .for_update()
+            .first::<Game>(conn)
+            .await
+            .optional()
+            .map_err(ApiError::from)
+    }
+
+    /// Partie par son id, verrouillée jusqu'à la fin de la transaction (voir ci-dessus).
+    pub async fn find_by_id_for_update(
+        conn: &mut AsyncPgConnection,
+        id: Uuid,
+    ) -> Result<Option<Game>, ApiError> {
+        dsl::games
+            .find(id)
+            .for_update()
+            .first::<Game>(conn)
+            .await
+            .optional()
             .map_err(ApiError::from)
     }
 

@@ -11,6 +11,12 @@ pub struct GameIdParams {
     pub id: Uuid,
 }
 
+#[derive(Deserialize, Validate)]
+pub struct GamePlayerParams {
+    pub id: Uuid,
+    pub player_id: Uuid,
+}
+
 // ---------------------------------------------------------------------------
 // Query params
 // ---------------------------------------------------------------------------
