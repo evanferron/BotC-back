@@ -1,6 +1,10 @@
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
+use uuid::Uuid;
 use validator::Validate;
+
+use crate::db::user::model::User;
 
 // ---------------------------------------------------------------------------
 // Register
@@ -28,6 +32,24 @@ pub struct RegisterRequest {
     pub password: String,
 }
 
+/// Utilisateur créé — ne contient jamais le hash du mot de passe.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct RegisterResponse {
+    pub id: Uuid,
+    pub pseudo: String,
+    pub created_at: DateTime<Utc>,
+}
+
+impl From<User> for RegisterResponse {
+    fn from(user: User) -> Self {
+        Self {
+            id: user.id,
+            pseudo: user.pseudo,
+            created_at: user.created_at,
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Login
 // ---------------------------------------------------------------------------
@@ -44,22 +66,17 @@ pub struct LoginRequest {
     pub password: String,
 }
 
+// ---------------------------------------------------------------------------
+// Tokens (réponse de login et de refresh)
+// ---------------------------------------------------------------------------
+
+/// Access token renvoyé par login et refresh. Le refresh token est posé dans un cookie HttpOnly.
 #[derive(Serialize, ToSchema)]
-pub struct LoginResponse {
+pub struct TokenResponse {
     pub access_token: String,
     /// Durée de vie de l'access token en secondes
     pub expires_in: u32,
-    pub token_type: String,
-}
-
-// ---------------------------------------------------------------------------
-// Refresh
-// ---------------------------------------------------------------------------
-
-#[derive(Serialize, ToSchema)]
-pub struct RefreshResponse {
-    pub access_token: String,
-    pub expires_in: u32,
+    /// Toujours `Bearer`
     pub token_type: String,
 }
 
@@ -68,30 +85,25 @@ mod tests {
     use super::*;
     use validator::Validate;
 
+    fn register(pseudo: &str, password: &str) -> RegisterRequest {
+        RegisterRequest {
+            pseudo: pseudo.to_string(),
+            password: password.to_string(),
+        }
+    }
+
     #[test]
     fn test_register_valid() {
-        let req = RegisterRequest {
-            pseudo: "NayvOp".to_string(),
-            password: "securepass".to_string(),
-        };
-        assert!(req.validate().is_ok());
+        assert!(register("NayvOp", "securepass").validate().is_ok());
     }
 
     #[test]
     fn test_register_pseudo_too_short() {
-        let req = RegisterRequest {
-            pseudo: "no".to_string(),
-            password: "securepass".to_string(),
-        };
-        assert!(req.validate().is_err());
+        assert!(register("no", "securepass").validate().is_err());
     }
 
     #[test]
     fn test_register_password_too_short() {
-        let req = RegisterRequest {
-            pseudo: "NayvOp".to_string(),
-            password: "short".to_string(),
-        };
-        assert!(req.validate().is_err());
+        assert!(register("NayvOp", "short").validate().is_err());
     }
 }
