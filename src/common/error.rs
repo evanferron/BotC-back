@@ -8,8 +8,8 @@
 //!   "type": "about:blank",
 //!   "title": "Not Found",
 //!   "status": 404,
-//!   "code": "POST_NOT_FOUND",
-//!   "detail": "Post not found",
+//!   "code": "GAME_NOT_FOUND",
+//!   "detail": "Game not found",
 //!   "request_id": "4f1c…"
 //! }
 //! ```
@@ -23,11 +23,11 @@
 //!
 //! ```rust,ignore
 //! // Code seul — le message par défaut est utilisé
-//! return Err(ErrorCode::PostNotFound.into());
-//! let post = PostRepository::find_by_id(conn, id).await?.ok_or(ErrorCode::PostNotFound)?;
+//! return Err(ErrorCode::GameNotFound.into());
+//! let game = GameRepository::find_by_id(conn, id).await?.ok_or(ErrorCode::GameNotFound)?;
 //!
 //! // Message spécifique pour le client
-//! return Err(ApiError::new(ErrorCode::Forbidden).with_detail("You can only edit your own posts"));
+//! return Err(ApiError::new(ErrorCode::Forbidden).with_detail("Only the storyteller can start the game"));
 //!
 //! // Erreur technique : la cause est loggée, le client ne reçoit qu'un message générique
 //! let file = std::fs::read(path).map_err(ApiError::internal)?;
@@ -98,7 +98,7 @@ error_codes! {
     Unauthorized         => (UNAUTHORIZED, "Authentication required"),
     InvalidToken         => (UNAUTHORIZED, "Invalid token"),
     TokenExpired         => (UNAUTHORIZED, "Token has expired"),
-    InvalidCredentials   => (UNAUTHORIZED, "Invalid email or password"),
+    InvalidCredentials   => (UNAUTHORIZED, "Invalid pseudo or password"),
     Forbidden            => (FORBIDDEN, "Access denied"),
 
     // --- Ressources ---------------------------------------------------------
@@ -115,11 +115,26 @@ error_codes! {
 
     // --- Métier : users -----------------------------------------------------
     UserNotFound         => (NOT_FOUND, "User not found"),
-    EmailAlreadyUsed     => (CONFLICT, "Email is already in use"),
+    PseudoAlreadyUsed    => (CONFLICT, "Pseudo is already in use"),
     InvalidCurrentPassword => (FORBIDDEN, "Current password is incorrect"),
 
-    // --- Métier : posts -----------------------------------------------------
-    PostNotFound         => (NOT_FOUND, "Post not found"),
+    // --- Métier : parties ---------------------------------------------------
+    GameNotFound         => (NOT_FOUND, "Game not found"),
+    RoomCodeNotFound     => (NOT_FOUND, "No game with this room code"),
+    PlayerNotFound       => (NOT_FOUND, "Player not found in this game"),
+    GameAlreadyStarted   => (CONFLICT, "The game has already started"),
+    GameFull             => (CONFLICT, "The game is full"),
+    TableIncomplete      => (CONFLICT, "The table is not complete"),
+    /// Action impossible dans la phase actuelle de la partie (ex. choisir une carte hors distribution).
+    WrongPhase           => (CONFLICT, "This action is not possible in the current phase"),
+    NotYourTurn          => (FORBIDDEN, "It is not your turn to pick"),
+    CardNotAvailable     => (CONFLICT, "This card is not available"),
+
+    // --- Métier : nuit ------------------------------------------------------
+    NightStepNotFound    => (NOT_FOUND, "Night step not found"),
+    /// L'étape de nuit n'est pas dans un état qui permet l'action (ex. résoudre une étape terminée).
+    InvalidStepState     => (CONFLICT, "This night step does not allow this action"),
+    MessageNotFound      => (NOT_FOUND, "Message not found"),
 }
 
 impl fmt::Display for ErrorCode {
@@ -317,7 +332,7 @@ pub struct ErrorResponse {
     /// Code stable, à utiliser côté client pour identifier l'erreur.
     pub code: ErrorCode,
     /// Message lisible.
-    #[schema(example = "Post not found")]
+    #[schema(example = "Game not found")]
     pub detail: String,
     /// Erreurs par champ (uniquement pour `VALIDATION_FAILED`).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -453,32 +468,32 @@ mod tests {
 
     #[test]
     fn code_is_serialized_in_screaming_snake_case() {
-        assert_eq!(ErrorCode::PostNotFound.to_string(), "POST_NOT_FOUND");
+        assert_eq!(ErrorCode::GameNotFound.to_string(), "GAME_NOT_FOUND");
         assert_eq!(
-            serde_json::to_value(ErrorCode::EmailAlreadyUsed).unwrap(),
-            "EMAIL_ALREADY_USED"
+            serde_json::to_value(ErrorCode::PseudoAlreadyUsed).unwrap(),
+            "PSEUDO_ALREADY_USED"
         );
     }
 
     #[tokio::test]
     async fn response_follows_rfc_9457() {
-        let (status, content_type, body) = body_of(ErrorCode::PostNotFound.into()).await;
+        let (status, content_type, body) = body_of(ErrorCode::GameNotFound.into()).await;
         assert_eq!(status, StatusCode::NOT_FOUND);
         assert_eq!(content_type.as_deref(), Some("application/problem+json"));
         assert_eq!(body["type"], "about:blank");
         assert_eq!(body["title"], "Not Found");
         assert_eq!(body["status"], 404);
-        assert_eq!(body["code"], "POST_NOT_FOUND");
-        assert_eq!(body["detail"], "Post not found");
+        assert_eq!(body["code"], "GAME_NOT_FOUND");
+        assert_eq!(body["detail"], "Game not found");
         assert!(body.get("errors").is_none());
     }
 
     #[tokio::test]
     async fn detail_overrides_default_message() {
-        let err = ApiError::new(ErrorCode::Forbidden).with_detail("Not your post");
+        let err = ApiError::new(ErrorCode::Forbidden).with_detail("Only the storyteller can start the game");
         let (status, _, body) = body_of(err).await;
         assert_eq!(status, StatusCode::FORBIDDEN);
-        assert_eq!(body["detail"], "Not your post");
+        assert_eq!(body["detail"], "Only the storyteller can start the game");
     }
 
     #[tokio::test]
