@@ -134,7 +134,7 @@ mod tests {
         let expected = [
             "ErrorResponse",
             "ErrorCode",
-            "PaginatedResponse_PostResponse",
+            "PaginatedResponse_GameResponse",
             "PaginatedResponse_UserResponse",
             "RegisterResponse",
             "HealthResponse",
@@ -143,9 +143,15 @@ mod tests {
             "TokenResponse",
             "UserResponse",
             "UpdateUserRequest",
-            "PostResponse",
-            "CreatePostRequest",
-            "UpdatePostRequest",
+            "GameResponse",
+            "CreateGameRequest",
+            "JoinGameRequest",
+            "JoinGameResponse",
+            "PickCardResponse",
+            "NightResponse",
+            "NightPromptResponse",
+            "MessageResponse",
+            "GameStatus",
         ];
 
         for name in &expected {
