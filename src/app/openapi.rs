@@ -13,12 +13,13 @@ use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme};
         (name = "health", description = "Vérification de l'état du serveur"),
         (name = "auth",   description = "Authentification et gestion des tokens"),
         (name = "users",  description = "Gestion des utilisateurs"),
-        (name = "posts",  description = "Gestion des posts"),
+        (name = "games",  description = "Parties, lobby et distribution des rôles"),
+        (name = "night",  description = "Nuit, messages du conteur et rôles du script"),
     ),
     info(
         title = env!("CARGO_PKG_NAME"),
         version = env!("CARGO_PKG_VERSION"),
-        description = "API REST — Axum + Diesel + PostgreSQL",
+        description = "API de la PWA compagnon de Blood on the Clocktower — Axum + Diesel + PostgreSQL",
     ),
     modifiers(&SecurityAddon),
 )]
@@ -70,7 +71,8 @@ mod tests {
         assert!(tags.contains(&"health"), "tag 'health' manquant");
         assert!(tags.contains(&"auth"), "tag 'auth' manquant");
         assert!(tags.contains(&"users"), "tag 'users' manquant");
-        assert!(tags.contains(&"posts"), "tag 'posts' manquant");
+        assert!(tags.contains(&"games"), "tag 'games' manquant");
+        assert!(tags.contains(&"night"), "tag 'night' manquant");
     }
 
     // ─── Paths ───────────────────────────────────────────────────────────────
@@ -102,14 +104,20 @@ mod tests {
     }
 
     #[test]
-    fn test_openapi_post_paths_exist() {
+    fn test_openapi_game_paths_exist() {
         let doc = build_doc();
         let paths = &doc.paths.paths;
-        assert!(paths.contains_key("/api/posts"), "/api/posts manquant");
-        assert!(
-            paths.contains_key("/api/posts/{id}"),
-            "/api/posts/{{id}} manquant"
-        );
+        for path in [
+            "/api/games",
+            "/api/games/join",
+            "/api/games/{id}",
+            "/api/games/{id}/cards/{position}/pick",
+            "/api/games/{id}/night",
+            "/api/games/{id}/night/prompt/respond",
+            "/api/games/{id}/roles",
+        ] {
+            assert!(paths.contains_key(path), "{path} manquant");
+        }
     }
 
     // ─── Schemas ─────────────────────────────────────────────────────────────

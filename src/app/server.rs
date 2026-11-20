@@ -1,6 +1,6 @@
 //! Démarrage et arrêt du serveur.
 //!
-//! Démarrage : logs → migrations → pool → état → écoute HTTP.
+//! Démarrage : logs → migrations → données de référence → pool → état → écoute HTTP.
 //! Arrêt (`SIGTERM` ou Ctrl+C) : plus aucune nouvelle connexion, les requêtes en cours
 //! se terminent, dans la limite de `SHUTDOWN_TIMEOUT_SECS`.
 
@@ -10,6 +10,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use diesel_async::{AsyncConnection, AsyncPgConnection};
 use tokio::sync::watch;
 
 use crate::app::telemetry;
@@ -17,6 +18,7 @@ use crate::common::middlewares::rate_limit::RateLimitStore;
 use crate::common::state::AppState;
 use crate::config::Config;
 use crate::db;
+use crate::seed;
 
 type BoxError = Box<dyn std::error::Error + Send + Sync>;
 
@@ -32,6 +34,12 @@ pub async fn run(config: Config) -> Result<(), BoxError> {
     // --- Base de données ---
     db::run_migrations(&config.database.url).await?;
     tracing::info!("Migrations applied");
+
+    // Données de référence (scripts et rôles de `data/scripts/`), synchronisées à chaque démarrage
+    let mut conn = AsyncPgConnection::establish(&config.database.url).await?;
+    let report = seed::seed_reference_data(&mut conn).await?;
+    drop(conn);
+    tracing::info!(scripts = report.scripts, roles = report.roles, "Reference data synced");
 
     let pool = db::create_pool(&config.database).await?;
     tracing::info!("Database pool created");

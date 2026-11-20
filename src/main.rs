@@ -1,9 +1,24 @@
-use app::{infra::config::Config, launch::Server};
+use app::app::server;
+use app::config::Config;
 use dotenvy::dotenv;
 
 #[tokio::main]
-async fn main() -> std::io::Result<()> {
+async fn main() -> std::process::ExitCode {
     dotenv().ok();
-    let config = Config::from_env().expect("Failed to load config");
-    Server::new(config).run().await
+    let config = match Config::from_env() {
+        Ok(config) => config,
+        Err(err) => {
+            eprintln!("{err}");
+            return std::process::ExitCode::FAILURE;
+        }
+    };
+
+    match server::run(config).await {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(err) => {
+            // Les logs sont déjà initialisés par server::run
+            tracing::error!(error = %err, "Server failed");
+            std::process::ExitCode::FAILURE
+        }
+    }
 }
