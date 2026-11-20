@@ -23,12 +23,19 @@ pub struct ApiWorld {
     pub body: Value,
     /// Dernier en-tête `Set-Cookie` reçu (refresh token)
     pub cookie: Option<String>,
-    /// Access tokens par email
+    /// Access tokens par pseudo
     tokens: HashMap<String, String>,
-    /// Email de l'utilisateur courant
+    /// Pseudo de l'utilisateur courant
     current_user: Option<String>,
-    /// Id de la dernière ressource créée (ex: post)
-    pub last_id: Option<String>,
+
+    // --- Parties (game_steps.rs) ---
+    /// Partie du scénario
+    pub game_id: Option<String>,
+    pub room_code: Option<String>,
+    /// Id de joueur obtenu au premier `join`, indexé par pseudo
+    pub player_ids: HashMap<String, String>,
+    /// Étape de nuit suivie par le scénario
+    pub step_id: Option<String>,
 }
 
 impl ApiWorld {
@@ -40,7 +47,10 @@ impl ApiWorld {
             cookie: None,
             tokens: HashMap::new(),
             current_user: None,
-            last_id: None,
+            game_id: None,
+            room_code: None,
+            player_ids: HashMap::new(),
+            step_id: None,
         }
     }
 
@@ -106,21 +116,23 @@ impl ApiWorld {
     // -----------------------------------------------------------------------
 
     /// Inscrit l'utilisateur (si besoin), le connecte et en fait l'utilisateur courant.
-    pub async fn login_as(&mut self, email: &str, password: &str) {
-        let credentials = serde_json::json!({ "email": email, "password": password });
-        let mut register = credentials.clone();
-        register["first_name"] = "Test".into();
-        register["last_name"] = "User".into();
+    pub async fn login_as(&mut self, pseudo: &str, password: &str) {
+        let credentials = serde_json::json!({ "pseudo": pseudo, "password": password });
 
-        self.send(Method::POST, "/api/auth/register", Some(register), None)
-            .await;
+        self.send(
+            Method::POST,
+            "/api/auth/register",
+            Some(credentials.clone()),
+            None,
+        )
+        .await;
         self.send(Method::POST, "/api/auth/login", Some(credentials), None)
             .await;
-        assert_eq!(self.status, 200, "login de {email} échoué : {}", self.body);
+        assert_eq!(self.status, 200, "login de {pseudo} échoué : {}", self.body);
 
         let token = self.body["access_token"].as_str().unwrap().to_string();
-        self.tokens.insert(email.to_string(), token);
-        self.current_user = Some(email.to_string());
+        self.tokens.insert(pseudo.to_string(), token);
+        self.current_user = Some(pseudo.to_string());
     }
 
     pub fn current_user(&self) -> String {
@@ -133,34 +145,28 @@ impl ApiWorld {
         self.token_of(&self.current_user())
     }
 
-    pub fn token_of(&self, email: &str) -> String {
+    pub fn token_of(&self, pseudo: &str) -> String {
         self.tokens
-            .get(email)
+            .get(pseudo)
             .cloned()
-            .unwrap_or_else(|| panic!("Aucun token pour {email}"))
+            .unwrap_or_else(|| panic!("Aucun token pour {pseudo}"))
     }
 
     /// Id d'un utilisateur connecté au cours du scénario (via `GET /api/users`, 100 premiers).
     /// Ne modifie pas le statut ni le corps de la dernière réponse.
-    pub async fn user_id_of(&mut self, email: &str) -> String {
+    pub async fn user_id_of(&mut self, pseudo: &str) -> String {
         let (status, body) = (self.status, self.body.clone());
-        let token = self.token_of(email);
+        let token = self.token_of(pseudo);
         self.send(Method::GET, "/api/users?per_page=100", None, Some(token))
             .await;
         let id = self.body["data"]
             .as_array()
-            .and_then(|users| users.iter().find(|u| u["email"] == email))
+            .and_then(|users| users.iter().find(|u| u["pseudo"] == pseudo))
             .and_then(|u| u["id"].as_str())
-            .unwrap_or_else(|| panic!("Utilisateur {email} introuvable"))
+            .unwrap_or_else(|| panic!("Utilisateur {pseudo} introuvable"))
             .to_string();
         (self.status, self.body) = (status, body);
         id
-    }
-
-    pub fn last_id(&self) -> String {
-        self.last_id
-            .clone()
-            .expect("Aucune ressource créée dans ce scénario")
     }
 }
 

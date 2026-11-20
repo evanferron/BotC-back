@@ -22,6 +22,8 @@ Feature: Moteur de nuit
     Scenario: Un joueur ne voit pas les étapes de la nuit
         When "Alice" consulte la nuit
         Then le statut de la réponse est 403
+        And la réponse contient:
+            | code | FORBIDDEN |
 
     Scenario: Un joueur sans demande reçoit une réponse vide
         When "Alice" consulte sa demande
@@ -70,6 +72,8 @@ Feature: Moteur de nuit
         And le conteur active cette étape
         When "Bruno" désigne "Chloe"
         Then le statut de la réponse est 409
+        And la réponse contient:
+            | code | INVALID_STEP_STATE |
         And l'étape est "WaitingPlayer"
 
     Scenario: Un choix au mauvais format est refusé
@@ -77,8 +81,12 @@ Feature: Moteur de nuit
         And le conteur active cette étape
         When "Alice" désigne "Bruno"
         Then le statut de la réponse est 400
+        And la réponse contient:
+            | code | BAD_REQUEST |
         When "Alice" désigne "Alice" et "Alice"
         Then le statut de la réponse est 400
+        And la réponse contient:
+            | code | BAD_REQUEST |
         When "Alice" désigne "Bruno" et "Chloe"
         Then le statut de la réponse est 204
 
@@ -86,6 +94,8 @@ Feature: Moteur de nuit
         Given le conteur ajoute une étape "ChooseOnePlayer" pour "Alice"
         When "Alice" désigne "Bruno"
         Then le statut de la réponse est 409
+        And la réponse contient:
+            | code | INVALID_STEP_STATE |
         And l'étape est "Pending"
 
     Scenario: Le conteur passe une étape
@@ -95,6 +105,8 @@ Feature: Moteur de nuit
         And l'étape est "Skipped"
         When le conteur active cette étape
         Then le statut de la réponse est 409
+        And la réponse contient:
+            | code | INVALID_STEP_STATE |
 
 
     # ============================================================================

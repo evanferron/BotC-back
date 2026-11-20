@@ -1,5 +1,5 @@
 Feature: Auth
-    API authentication workflows
+    API d'authentification : inscription, connexion, renouvellement du token
 
     Background:
         Given la base de données est réinitialisée
@@ -9,80 +9,102 @@ Feature: Auth
     # POST /api/auth/register
     # ============================================================================
 
-    Scenario: Register successfully with valid credentials
+    Scenario: S'inscrire avec succès
         When je m'enregistre avec:
-            | pseudo     | register@test.com |
-            | password   | securepass        |
+            | pseudo   | register_player |
+            | password | securepass      |
         Then le statut de la réponse est 201
         And la réponse contient:
-            | pseudo     | register@test.com |
+            | pseudo | register_player |
         And le hash du mot de passe n'apparaît pas dans la réponse
 
-    Scenario: Register fails with pseudo too short
+    Scenario: S'inscrire avec un pseudo trop court échoue
         When je m'enregistre avec:
-            | pseudo     | abc          |
-            | password   | securepass   |
-        Then le statut de la réponse est 400
+            | pseudo   | abc        |
+            | password | securepass |
+        Then le statut de la réponse est 422
+        And la réponse contient:
+            | code | VALIDATION_FAILED |
+        And la réponse signale une erreur sur le champ "pseudo"
 
-    Scenario: Register fails with password too short
+    Scenario: S'inscrire avec un mot de passe trop court échoue
         When je m'enregistre avec:
-            | pseudo     | valid@test.com |
-            | password   | short          |
-        Then le statut de la réponse est 400
+            | pseudo   | valid_player |
+            | password | short        |
+        Then le statut de la réponse est 422
+        And la réponse contient:
+            | code | VALIDATION_FAILED |
+        And la réponse signale une erreur sur le champ "password"
 
-    Scenario: Register fails with duplicate pseudo
+    Scenario: S'inscrire avec un pseudo déjà utilisé échoue
         When je m'enregistre avec:
-            | pseudo     | duplicate@test.com |
-            | password   | securepass         |
+            | pseudo   | duplicate_player |
+            | password | securepass       |
         And je m'enregistre à nouveau avec:
-            | pseudo     | duplicate@test.com |
-            | password   | securepass         |
+            | pseudo   | duplicate_player |
+            | password | securepass       |
         Then le statut de la réponse est 409
+        And la réponse contient:
+            | code | PSEUDO_ALREADY_USED |
 
 
     # ============================================================================
     # POST /api/auth/login
     # ============================================================================
 
-    Scenario: Login successfully with valid credentials
+    Scenario: Se connecter avec succès
         Given je suis enregistré avec:
-            | pseudo   | login@test.com |
-            | password | securepass     |
+            | pseudo   | login_player |
+            | password | securepass   |
         When je me connecte avec:
-            | pseudo   | login@test.com |
-            | password | securepass     |
+            | pseudo   | login_player |
+            | password | securepass   |
         Then le statut de la réponse est 200
         And la réponse contient un access_token
 
-    Scenario: Login fails with wrong password
+    Scenario: Se connecter avec un mauvais mot de passe échoue
         Given je suis enregistré avec:
-            | pseudo   | user@test.com |
-            | password | correctpass   |
+            | pseudo   | user_player |
+            | password | correctpass |
         When je me connecte avec:
-            | pseudo   | user@test.com |
-            | password | wrongpass     |
+            | pseudo   | user_player |
+            | password | wrongpass   |
         Then le statut de la réponse est 401
+        And la réponse contient:
+            | code | INVALID_CREDENTIALS |
 
-    Scenario: Login fails with unknown pseudo
+    Scenario: Se connecter avec un pseudo inconnu échoue
         When je me connecte avec:
-            | pseudo   | ghost@test.com |
-            | password | anypass        |
+            | pseudo   | ghost_player |
+            | password | anypass      |
         Then le statut de la réponse est 401
+        And la réponse contient:
+            | code | INVALID_CREDENTIALS |
 
 
     # ============================================================================
     # POST /api/auth/refresh
     # ============================================================================
 
-    Scenario: Refresh token succeeds with valid refresh cookie
+    Scenario: Renouveler le token avec le cookie de refresh
         Given je suis enregistré et connecté avec:
-            | pseudo   | refresh@test.com |
-            | password | securepass       |
+            | pseudo   | refresh_player |
+            | password | securepass     |
         When j'appelle l'endpoint refresh avec le refresh_token cookie
         Then le statut de la réponse est 200
         And la réponse contient un nouvel access_token
 
-    Scenario: Refresh token fails without refresh cookie
+    Scenario: Renouveler le token après suppression du compte échoue
+        Given je suis connecté en tant que "deleted_player" avec le mot de passe "securepass"
+        When je supprime mon compte
+        And j'appelle l'endpoint refresh avec le refresh_token cookie
+        Then le statut de la réponse est 401
+        And la réponse contient:
+            | code | INVALID_TOKEN |
+
+    Scenario: Renouveler le token sans cookie de refresh échoue
         When j'appelle l'endpoint refresh sans cookie
         Then le statut de la réponse est 401
+        And la réponse contient:
+            | code | UNAUTHORIZED |
 

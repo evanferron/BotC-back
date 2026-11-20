@@ -1,48 +1,28 @@
-mod steps {
-    pub mod auth_steps;
-    pub mod game_steps;
-    pub mod user_steps;
-}
+//! Tests e2e Cucumber : `tests/features/*.feature`, exécutés sur le router complet.
+//!
+//! La base de test est recréée une fois au lancement (migrations + données de référence), puis
+//! chaque scénario commence par « la base de données est réinitialisée » (Background), qui vide
+//! comptes et parties : d'où l'exécution séquentielle.
+
 mod common;
 
-use cucumber::World;
-use steps::game_steps::GameWorld;
-use steps::user_steps::UsersWorld;
+mod steps {
+    pub mod auth_steps;
+    pub mod common_steps;
+    pub mod game_steps;
+    pub mod user_steps;
+    pub mod world;
+}
 
-use crate::{common::reset_db, steps::auth_steps::AuthWorld};
+use cucumber::World;
+use steps::world::ApiWorld;
 
 #[tokio::main]
 async fn main() {
-    // AUTH
-    reset_db();
-    AuthWorld::cucumber()
+    common::reset_db().await;
+    ApiWorld::cucumber()
         .max_concurrent_scenarios(1)
-        .run("tests/features/auth.feature")
-        .await;
-
-    // USERS
-    reset_db();
-    UsersWorld::cucumber()
-        .max_concurrent_scenarios(1)
-        .run("tests/features/user.feature")
-        .await;
-
-    // GAMES (parties et lobby)
-    reset_db();
-    GameWorld::cucumber()
-        .max_concurrent_scenarios(1)
-        .run("tests/features/game.feature")
-        .await;
-
-    // DISTRIBUTION (lancement et choix des cartes)
-    GameWorld::cucumber()
-        .max_concurrent_scenarios(1)
-        .run("tests/features/distribution.feature")
-        .await;
-
-    // NUIT (moteur de nuit et messages du conteur)
-    GameWorld::cucumber()
-        .max_concurrent_scenarios(1)
-        .run("tests/features/night.feature")
+        .fail_on_skipped()
+        .run_and_exit("tests/features")
         .await;
 }

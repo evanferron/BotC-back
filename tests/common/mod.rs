@@ -1,11 +1,11 @@
-use api::app::build_app;
-use api::common::middlewares::rate_limit::RateLimitStore;
-use api::common::state::AppState;
-use api::config::{Config, RateLimitConfig};
+use app::app::build_app;
+use app::common::middlewares::rate_limit::RateLimitStore;
+use app::common::state::AppState;
+use app::config::{Config, RateLimitConfig};
 use axum::Router;
-use diesel_async::AsyncPgConnection;
 use diesel_async::pooled_connection::AsyncDieselConnectionManager;
 use diesel_async::pooled_connection::bb8::Pool;
+use diesel_async::{AsyncConnection, AsyncPgConnection, RunQueryDsl};
 use tokio::sync::OnceCell;
 
 use std::num::NonZeroU32;
@@ -39,11 +39,35 @@ pub async fn test_pool() -> Pool<AsyncPgConnection> {
         .expect("Failed to create test pool")
 }
 
-/// Vide la base de test (revert + run de toutes les migrations).
+/// Recrée la base de test (revert + run de toutes les migrations) puis insère les données de
+/// référence (scripts, rôles), comme le démarrage du serveur.
+///
+/// À n'appeler qu'une fois, avant que le pool de test n'ouvre de connexion : rejouer les migrations
+/// recrée les types enum Postgres avec de nouveaux OID, que les connexions déjà ouvertes gardent en
+/// cache (erreurs 500). Entre deux scénarios, utiliser [`clean_db`].
 pub async fn reset_db() {
-    api::db::reset_database(&test_db_url())
+    let url = test_db_url();
+    app::db::reset_database(&url)
         .await
         .expect("Failed to reset test DB");
+    let mut conn = AsyncPgConnection::establish(&url)
+        .await
+        .expect("Failed to connect to test DB");
+    app::seed::seed_reference_data(&mut conn)
+        .await
+        .expect("Failed to seed test DB");
+}
+
+/// Vide les données de jeu et les comptes, en gardant les données de référence (scripts, rôles,
+/// répartitions). Appelé au début de chaque scénario Cucumber.
+pub async fn clean_db() {
+    let mut conn = AsyncPgConnection::establish(&test_db_url())
+        .await
+        .expect("Failed to connect to test DB");
+    diesel::sql_query("TRUNCATE users, games CASCADE")
+        .execute(&mut conn)
+        .await
+        .expect("Failed to clean test DB");
 }
 
 pub fn test_config() -> Config {

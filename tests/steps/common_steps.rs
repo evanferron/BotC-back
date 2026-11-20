@@ -4,18 +4,19 @@ use cucumber::gherkin::Step;
 use cucumber::{given, then, when};
 
 use super::world::{ApiWorld, table};
-use crate::common::reset_db;
+use crate::common::clean_db;
 
+/// Vide les comptes et les parties (voir `clean_db`) ; la base est recréée une fois au lancement.
 #[given("la base de données est réinitialisée")]
 async fn reset_database(_world: &mut ApiWorld) {
-    reset_db().await;
+    clean_db().await;
 }
 
 /// Inscrit l'utilisateur si besoin, le connecte et en fait l'utilisateur courant.
 #[given(expr = "je suis connecté en tant que {string} avec le mot de passe {string}")]
 #[when(expr = "je suis connecté en tant que {string} avec le mot de passe {string}")]
-async fn logged_in_as(world: &mut ApiWorld, email: String, password: String) {
-    world.login_as(&email, &password).await;
+async fn logged_in_as(world: &mut ApiWorld, pseudo: String, password: String) {
+    world.login_as(&pseudo, &password).await;
 }
 
 #[then(expr = "le statut de la réponse est {int}")]
