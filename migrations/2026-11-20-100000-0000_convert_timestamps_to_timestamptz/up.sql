@@ -1,5 +1,7 @@
--- Dates en TIMESTAMPTZ (convention du template) : stockées en UTC sans ambiguïté et sérialisées
--- avec leur fuseau. Les valeurs existantes, écrites par NOW() en UTC, sont interprétées comme UTC.
+-- Dates en TIMESTAMPTZ (convention du template) : stockées sans ambiguïté et sérialisées avec leur fuseau.
+-- Les valeurs existantes ont été écrites par l'API via Diesel, qui passe chaque session en UTC
+-- (`SET TIME ZONE 'UTC'`) : NOW() y a donc écrit l'heure UTC, d'où le `AT TIME ZONE 'UTC'` explicite,
+-- indépendant du fuseau de la session qui exécute cette migration.
 
 ALTER TABLE users
     ALTER COLUMN created_at TYPE TIMESTAMPTZ USING created_at AT TIME ZONE 'UTC',
