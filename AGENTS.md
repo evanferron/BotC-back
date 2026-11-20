@@ -3,7 +3,56 @@
 Instructions pour les agents IA qui travaillent sur ce dépôt. Le `README.md` s'adresse aux développeurs
 (démarrage, endpoints, exploitation, CI) ; ce fichier contient les règles et recettes pour modifier le code
 correctement du premier coup. En cas de doute, le code fait foi.
-Migration d'un projet créé avec l'ancienne version du template : [`MIGRATION.md`](MIGRATION.md).
+
+## Projet : BotC-back
+
+API de la PWA compagnon de **Blood on the Clocktower** (jeu de déduction sociale en présentiel, 5 à 15 joueurs).
+Le jeu reste en face à face ; l'application gère l'état de la partie et **toutes les interactions de nuit**.
+Le front est une PWA React (dépôt séparé). Le conteur a une interface différente des joueurs et un contrôle total.
+
+**À lire avant de coder une fonctionnalité de jeu** : `docs/PRODUCT.md` (parcours de partie, règles métier,
+questions ouvertes) et `docs/PLAN.md` (plan d'implémentation ; sa section « Mise à jour » prévaut sur le reste).
+
+### État
+- **Tout le monde a un compte** (pseudo unique + mot de passe), conteur comme joueurs : pas d'invité, ni email,
+  ni prénom, ni nom. `game_players.user_id` est obligatoire.
+- Schéma de jeu en place (`src/db/`) : référentiel (`scripts`, `roles` avec ordre de nuit et gabarit d'action,
+  `composition_templates`), partie (`games`, `game_players`, `game_cards`), nuit (`night_actions` = une ligne par
+  étape, `player_messages`, `demon_bluffs`, `player_tokens`), jour (`nominations`, `votes`, `day_actions`),
+  journal (`game_events`).
+- `modules/game` : création, lobby (rejoindre par code, joueurs, quitter, exclure), lancement et distribution des
+  cartes. Sous-module `modules/game/night` : moteur de nuit, messages du conteur, rôles du script.
+  Pas encore de jour/vote côté API, ni de temps réel (WebSocket).
+- Scripts et rôles : `data/scripts/*.json`, embarqués (`include_str!`) et synchronisés en base par `src/seed/`
+  au démarrage du serveur (`app/server.rs`), par `cargo run --bin seed` et au début des tests.
+
+### Règles du projet
+- **Informations cachées** : un joueur ne reçoit jamais le rôle, l'alignement ou un statut caché d'un autre joueur.
+  Le serveur filtre (DTO distincts selon le lecteur), le client n'est pas de confiance. Une partie n'est visible
+  que de ses membres : `GAME_NOT_FOUND` pour les autres, comme pour une partie inexistante.
+- **Enums Postgres** en MAJUSCULES : chaque enum Rust `DbEnum` porte `#[DbValueStyle = "SCREAMING_SNAKE_CASE"]`
+  et garde `Serialize, Deserialize, ToSchema` (ce sont des valeurs partagées avec les DTO).
+- **Règles du jeu** : ne pas les inventer (voir `docs/PRODUCT.md`, sinon demander). Les données de rôles vivent
+  dans `data/scripts/`, pas dans du code éparpillé ; le moteur de nuit ne calcule aucun effet de rôle.
+- **`night` est un sous-module de `game`** et non un module à part : il partage l'accès à la partie
+  (`find_membership`, `require_storyteller`…) et le journal (`log_event`) de `game::service`, et `game` crée les
+  étapes de la première nuit. Toute nouvelle phase (jour, vote) suit le même modèle (`modules/game/<phase>/`).
+- **Signatures de service** : `(conn, user_id, game_id, …)`. Une action qui modifie une partie ouvre une
+  transaction et verrouille la ligne `games` (`find_by_id_for_update`) avant toute lecture.
+- **`seed`** (`src/seed/`) dépend de `common` et `db` ; il est utilisé par `app`, `bin/seed`, les tests et la route
+  de développement `POST /games/{id}/dev/fill` (comptes de test). Aucune autre dépendance des modules vers `seed`.
+- Codes d'erreur du projet : section « Métier » de `error_codes!` (`GAME_NOT_FOUND`, `WRONG_PHASE`,
+  `NOT_YOUR_TURN`, `INVALID_STEP_STATE`…). Le front teste le `code`, jamais le message.
+
+### Commandes en plus
+```bash
+cargo run --bin seed                  # resynchronise scripts et rôles (idempotent)
+cargo run --bin seed -- --dev-users   # + comptes de test « conteur », « joueur1 » à « joueur15 » (refusé en production)
+.\script\cov.ps1                     # couverture (PowerShell)
+```
+Développement sous Windows (PowerShell) avec l'éditeur Zed.
+
+---
 
 API REST Rust : **Axum 0.8 · Diesel 2.4 + diesel-async (PostgreSQL 18) · utoipa (OpenAPI) · JWT**.
 Edition 2024, MSRV `rust-version = "1.89"` (`Cargo.toml`).
@@ -59,14 +108,16 @@ src/
 
 Les modèles Diesel (`db/<table>/model.rs`) ne dérivent pas `Serialize` : une réponse passe toujours par un DTO.
 
-Module de référence à copier : **`modules/post`** (+ `db/post`). Il couvre CRUD, pagination,
-authentification et vérification du propriétaire.
+Module de référence à copier : **`modules/user`** (+ `db/user`) pour un CRUD simple (pagination,
+authentification, vérification du propriétaire avec `ensure_self`) ; **`modules/game`** pour un module de jeu
+(transactions, verrou sur la partie, journal, DTO filtrés selon le lecteur).
+Les exemples ci-dessous parlent de `posts` / `comments` : ils illustrent le format, ces tables n'existent pas ici.
 
 ## Recettes
 
 ### Ajouter un endpoint ou un module
 
-1. `src/modules/<module>/` avec `mod.rs`, `handler.rs`, `service.rs`, `dto.rs` (même format que `post`).
+1. `src/modules/<module>/` avec `mod.rs`, `handler.rs`, `service.rs`, `dto.rs` (même format que `user`).
 2. `pub mod <module>;` dans `src/modules/mod.rs`.
 3. `.merge(<module>::routes())` dans `api_router()` (`src/app/mod.rs`).
 4. Si le module introduit un nouveau `tag` OpenAPI, ajouter sa description dans `tags(...)` (`src/app/openapi.rs`).
@@ -129,7 +180,7 @@ Ordre des paramètres d'un handler : `_: AuthRateLimit` (routes d'authentificati
    ayant `updated_at`, index sur les clés étrangères. `id`, `created_at` et `updated_at` sont générés par
    la base : ils n'apparaissent pas dans la struct `New<Model>` d'insertion.
 2. `diesel migration run` → `src/db/schema.rs` est régénéré (ne pas l'éditer à la main).
-3. `src/db/<table>/` avec `mod.rs`, `model.rs`, `repository.rs` (copier `db/post`), puis `pub mod <table>;`
+3. `src/db/<table>/` avec `mod.rs`, `model.rs`, `repository.rs` (copier `db/user`), puis `pub mod <table>;`
    dans `src/db/mod.rs`. Dates : `chrono::DateTime<Utc>`.
 
 **Ne jamais modifier une migration déjà appliquée** sur un environnement partagé : créer une nouvelle
@@ -177,7 +228,7 @@ let file = std::fs::read(path).map_err(ApiError::internal)?; // 500 : cause logg
 - **Signature des services** : `(conn, <utilisateur authentifié>, <id de la ressource>, payload)`,
   ex. `service::update(&mut conn, user.id, params.id, payload)`.
 - **Propriété** : vérifier dans le service (jamais dans le handler) et renvoyer `ErrorCode::Forbidden` :
-  `ensure_owner` dans `post/service.rs`, `ensure_self` dans `user/service.rs`.
+  `ensure_self` dans `user/service.rs`, `require_storyteller` dans `game/service.rs`.
 - **Mots de passe** : `common::password::{hash_password, verify_password}` (bcrypt hors du runtime async,
   coût réduit en debug). Ne pas appeler `bcrypt` directement.
 - **Rate limit strict** : ajouter `_: AuthRateLimit` en premier paramètre d'un handler sensible (limite par IP,
@@ -187,7 +238,7 @@ let file = std::fs::read(path).map_err(ApiError::internal)?; // 500 : cause logg
 - **Pagination** : `ValidatedQuery<PaginationQuery>` → `PaginationParams::from(...)` → repository
   `find_paginated` / `find_paginated_by` → `PaginatedResponse<T>` (`.map(Dto::from)` pour convertir).
   Dans `#[utoipa::path]` : `params(PaginationQuery)` et `body = PaginatedResponse<XxxResponse>`
-  (voir `post/handler.rs::get_all`).
+  (voir `user/handler.rs::get_all` ou `game/handler.rs::get_all`).
 - **Réponses d'auth** : `register` → `RegisterResponse` ; `login` / `refresh` → `TokenResponse`
   (access token dans le corps, refresh token en cookie HttpOnly).
 - **Ne jamais exposer** un modèle Diesel directement : passer par un DTO de réponse (`impl From<Model> for Dto`).
@@ -208,21 +259,26 @@ Ne jamais lire `std::env::var` ailleurs que dans `config.rs`.
 | Type | Où | Base de données |
 |------|----|-----------------|
 | Unitaires | `#[cfg(test)] mod tests` dans le fichier | non |
-| Repository | `tests/repository.rs` | transaction annulée (`test_conn()`), parallélisable |
 | Santé | `tests/health.rs` | router complet via `common::test_state()` |
 
+| E2E | `tests/features/*.feature` + `tests/steps/*_steps.rs` (Cucumber) | vidée à chaque scénario (`clean_db`) |
+
 Helpers partagés : `tests/common/mod.rs` (`get_test_app`, `test_state`, `test_pool`, `test_config`, `test_db_url`,
-`reset_db`). Un fichier de `tests/` qui n'en utilise qu'une partie déclare `#[allow(dead_code)] mod common;`.
-| E2E | `tests/features/*.feature` + `tests/steps/*_steps.rs` (Cucumber) | réinitialisée à chaque scénario |
+`reset_db`, `clean_db`). Un fichier de `tests/` qui n'en utilise qu'une partie déclare `#[allow(dead_code)] mod common;`.
+
+**Base de test** : `reset_db` (migrations rejouées + données de référence) n'est appelé **qu'une fois**, au lancement
+de Cucumber. Entre les scénarios, `clean_db` vide comptes et parties (`TRUNCATE users, games CASCADE`) : rejouer
+les migrations recréerait les enums Postgres avec de nouveaux OID, que le pool de test garde en cache (erreurs 500).
 
 Ajouter des scénarios E2E pour un module :
 
 1. `tests/features/<module>.feature` (étapes en français, `Background: Given la base de données est réinitialisée`).
 2. `tests/steps/<module>_steps.rs`, déclaré dans le bloc `mod steps` de `tests/cucumber.rs`.
-3. Utiliser `ApiWorld` (`tests/steps/world.rs`) : `send`, `send_as_current`, `login_as`, `user_id_of`, `last_id`,
-   `table_json(step)`.
+3. Utiliser `ApiWorld` (`tests/steps/world.rs`) : `send`, `send_as_current`, `login_as`, `user_id_of`,
+   `table_json(step)`. Les comptes sont identifiés par leur pseudo. L'état d'une partie (`game_id`, `room_code`,
+   `player_ids`, `step_id`) et les helpers `send_as` / `join_with_code` sont dans `ApiWorld` / `game_steps.rs`.
 4. Steps communs déjà disponibles (`common_steps.rs`) : connexion (`je suis connecté en tant que …`),
-   `le statut de la réponse est {int}`, `la réponse contient:` (table champ/valeur, ex. `| code | POST_NOT_FOUND |`),
+   `le statut de la réponse est {int}`, `la réponse contient:` (table champ/valeur, ex. `| code | GAME_NOT_FOUND |`),
    `la réponse contient un champ …`, `le champ … de la réponse vaut …`, `la réponse signale une erreur sur le champ …`.
 
 Un step sans implémentation fait échouer le run (`fail_on_skipped`).

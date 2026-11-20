@@ -48,6 +48,14 @@ Le schéma a été créé avant d'implémenter les étapes. Là où le plan ci-d
   - Routes en plus : `GET /games/{id}/messages`, `POST /games/{id}/messages/{message_id}/read`, `GET /games/{id}/roles`.
   - Restent à faire : `PUT /players/{player_id}/state` et `POST /status` (corrections).
 
+## Migration vers le nouveau template (20/11/2026)
+
+Le code suit maintenant la nouvelle version du template (voir `AGENTS.md`). Dans la suite du plan, lire :
+`core/`, `infra/`, `launch/` → `app/`, `common/`, `config.rs`, `db/repository.rs` ; `Extension<Claims>` → `AuthUser` ;
+`ApiError::Conflict(...)` & co → `ErrorCode` (codes dédiés dans `error_codes!`) ; erreurs de validation → 422
+`VALIDATION_FAILED` ; `tests/common` → helpers async (`reset_db` une fois, `clean_db` par scénario) ; `night` est
+un sous-module de `game` (`modules/game/night`). Les dates sont en `TIMESTAMPTZ` / `DateTime<Utc>`.
+
 ## Sommaire
 
 1. [Vue d'ensemble](#1-vue-densemble)
@@ -181,7 +189,7 @@ Une étape n'est finie que si :
 
 - [ ] `cargo fmt --check` et `cargo clippy --all-targets -- -D warnings` passent
 - [ ] Les scénarios Cucumber du nouveau comportement passent, y compris les cas de refus
-- [ ] Chaque endpoint a son `#[utoipa::path]` et est enregistré dans `launch/swagger.rs`
+- [ ] Chaque endpoint a son `#[utoipa::path]` (chemin sans `/api`) et est déclaré par `routes!(...)` dans le `mod.rs` du module
 - [ ] Chaque migration a un `down.sql` complet, vérifié par `reset_db()`
 - [ ] Un scénario vérifie qu'un joueur ne reçoit pas les informations d'un autre, si l'étape expose des données de jeu
 
@@ -205,8 +213,7 @@ Une étape n'est finie que si :
 - [ ] `tests/cucumber.rs` : remplacer `.run(...)` par `.run_and_exit(...)` ; aujourd'hui un scénario en échec renvoie quand même le code 0
 - [ ] `.github/workflows/build.yml` : ajouter des étapes `cargo fmt --check` et `cargo clippy`
 - [ ] `.github/workflows/build.yml` : le chemin Sonar contient encore `rust-api-template`, à adapter au nom réel du repo ; idem dans `sonar-project.properties`
-- [ ] `launch/swagger.rs` : ajouter les routes et schémas de `game` (dont `GameStatus`), le tag `games`, et passer `test_openapi_tag_count` à 4
-- [ ] `launch/swagger.rs` : renommer « API Template » et adapter `test_openapi_title`
+- [x] OpenAPI : routes et schémas collectés par `utoipa-axum`, tags `games` et `night` dans `src/app/openapi.rs`
 - [ ] `CLAUDE.md` : retirer la section qui décrit `games` comme cassé, et remplacer `Validation`/`Internal` par `BadRequest`/`InternalServer`
 - [ ] `README.md` et `docs/IA_CONTEXT.md` : les mettre à jour, ou supprimer ce qui décrit le template
 
@@ -753,7 +760,7 @@ CREATE TABLE votes (
 - [ ] Choisir un hébergeur qui accepte les WebSockets longue durée et garde une instance active ; un hébergeur qui endort le service couperait les parties
 - [ ] Vérifier le `Dockerfile`, notamment la version de Rust et le catalogue s'il n'est pas embarqué
 - [ ] Remettre un pipeline de déploiement
-- [ ] Configurer `FRONTEND_URL`, `ENVIRONMENT=production` et les secrets, dont `PLAYER_TOKEN_SECRET`
+- [ ] Configurer `CORS_ALLOWED_ORIGINS`, `ENVIRONMENT=production` et les secrets, dont `PLAYER_TOKEN_SECRET`
 
 **Validation :**
 
