@@ -39,7 +39,9 @@ pub async fn update(
 
     if let Some(pseudo) = &payload.pseudo
         && pseudo != &user.pseudo
-        && UserRepository::find_by_pseudo(conn, pseudo).await?.is_some()
+        && UserRepository::find_by_pseudo(conn, pseudo)
+            .await?
+            .is_some()
     {
         return Err(ErrorCode::PseudoAlreadyUsed.into());
     }

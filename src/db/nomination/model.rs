@@ -9,9 +9,7 @@ use crate::db::game::model::Game;
 
 /// Modèle Diesel représentant une ligne de la table `nominations`.
 /// `nominee_id` et `nominator_id` référencent `game_players`.
-#[derive(
-    Debug, Clone, Queryable, Selectable, Identifiable, Associations,
-)]
+#[derive(Debug, Clone, Queryable, Selectable, Identifiable, Associations)]
 #[diesel(table_name = crate::db::schema::nominations)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
 #[diesel(belongs_to(Game))]

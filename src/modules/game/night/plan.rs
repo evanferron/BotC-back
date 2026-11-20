@@ -159,7 +159,7 @@ mod tests {
             has_ghost_vote: true,
             seat_position: None,
             pick_order: None,
-            joined_at: chrono::NaiveDateTime::default(),
+            joined_at: chrono::DateTime::<chrono::Utc>::default(),
         }
     }
 

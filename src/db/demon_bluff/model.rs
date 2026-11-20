@@ -6,9 +6,7 @@ use crate::db::role::model::Role;
 
 /// Modèle Diesel représentant une ligne de la table `demon_bluffs`
 /// (rôle non distribué montré au démon). Information réservée au démon et au conteur.
-#[derive(
-    Debug, Clone, Queryable, Selectable, Identifiable, Associations,
-)]
+#[derive(Debug, Clone, Queryable, Selectable, Identifiable, Associations)]
 #[diesel(table_name = crate::db::schema::demon_bluffs)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
 #[diesel(belongs_to(Game))]

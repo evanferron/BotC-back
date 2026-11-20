@@ -8,9 +8,7 @@ use crate::db::role::model::Alignment;
 /// Modèle Diesel représentant une ligne de la table `game_players`.
 /// Tout joueur a un compte : `user_id` est obligatoire.
 /// Contient des informations secrètes (rôle, alignement) : ne jamais l'exposer tel quel à un autre joueur.
-#[derive(
-    Debug, Clone, Queryable, Selectable, Identifiable, Associations,
-)]
+#[derive(Debug, Clone, Queryable, Selectable, Identifiable, Associations)]
 #[diesel(table_name = crate::db::schema::game_players)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
 #[diesel(belongs_to(Game))]

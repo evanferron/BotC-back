@@ -490,7 +490,8 @@ mod tests {
 
     #[tokio::test]
     async fn detail_overrides_default_message() {
-        let err = ApiError::new(ErrorCode::Forbidden).with_detail("Only the storyteller can start the game");
+        let err = ApiError::new(ErrorCode::Forbidden)
+            .with_detail("Only the storyteller can start the game");
         let (status, _, body) = body_of(err).await;
         assert_eq!(status, StatusCode::FORBIDDEN);
         assert_eq!(body["detail"], "Only the storyteller can start the game");

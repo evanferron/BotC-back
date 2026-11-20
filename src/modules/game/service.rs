@@ -1,12 +1,13 @@
 use diesel_async::{AsyncConnection, AsyncPgConnection};
 use uuid::Uuid;
 
-use crate::core::errors::ApiError;
-use crate::core::repository::PaginationParams;
+use crate::common::error::{ApiError, ErrorCode};
+use crate::common::password::hash_password;
 use crate::db::game::model::{Game, GameChangeset, GameStatus, NewGame};
 use crate::db::game::repository::GameRepository;
 use crate::db::game_event::model::{EventAudience, NewGameEvent};
 use crate::db::game_event::repository::GameEventRepository;
+use crate::db::repository::prelude::*;
 use std::collections::HashMap;
 
 use crate::db::composition_template::repository::CompositionTemplateRepository;
@@ -30,8 +31,8 @@ fn generate_room_code() -> String {
 
 /// Même message pour une partie inexistante et une partie dont on n'est pas membre :
 /// un non-membre ne doit pas pouvoir deviner qu'une partie existe.
-pub(crate) fn game_not_found(id: Uuid) -> ApiError {
-    ApiError::NotFound(format!("Game '{}' not found", id))
+pub(crate) fn game_not_found() -> ApiError {
+    ErrorCode::GameNotFound.into()
 }
 
 // ---------------------------------------------------------------------------
@@ -68,10 +69,10 @@ pub(crate) async fn load_game_for_member(
 ) -> Result<Game, ApiError> {
     let game = GameRepository::find_by_id(conn, id)
         .await?
-        .ok_or_else(|| game_not_found(id))?;
+        .ok_or_else(game_not_found)?;
     match find_membership(conn, &game, user_id).await? {
         Some(_) => Ok(game),
-        None => Err(game_not_found(id)),
+        None => Err(game_not_found()),
     }
 }
 
@@ -84,10 +85,9 @@ pub(crate) async fn require_storyteller(
 ) -> Result<(), ApiError> {
     match find_membership(conn, game, user_id).await? {
         Some(Membership::Storyteller) => Ok(()),
-        Some(Membership::Player(_)) => Err(ApiError::Authorization(format!(
-            "Only the storyteller can {action}"
-        ))),
-        None => Err(game_not_found(game.id)),
+        Some(Membership::Player(_)) => Err(ApiError::new(ErrorCode::Forbidden)
+            .with_detail(format!("Only the storyteller can {action}"))),
+        None => Err(game_not_found()),
     }
 }
 
@@ -153,16 +153,16 @@ pub async fn get_all_by_user(
     conn: &mut AsyncPgConnection,
     user_id: Uuid,
     params: PaginationParams,
-) -> Result<Vec<GameResponse>, ApiError> {
-    let items = GameRepository::find_paginated_by_user(conn, user_id, params).await?;
-    Ok(items.into_iter().map(GameResponse::from).collect())
+) -> Result<PaginatedResponse<GameResponse>, ApiError> {
+    let page = GameRepository::find_paginated_by_member(conn, user_id, params).await?;
+    Ok(page.map(GameResponse::from))
 }
 
 /// Partie réservée à ses membres : `NotFound` pour les autres.
 pub async fn get_by_id(
     conn: &mut AsyncPgConnection,
-    id: Uuid,
     user_id: Uuid,
+    id: Uuid,
 ) -> Result<GameResponse, ApiError> {
     load_game_for_member(conn, id, user_id)
         .await
@@ -189,18 +189,18 @@ pub async fn create(
 
 pub async fn update(
     conn: &mut AsyncPgConnection,
-    id: Uuid,
     user_id: Uuid,
+    id: Uuid,
     payload: UpdateGameRequest,
 ) -> Result<GameResponse, ApiError> {
     let item = GameRepository::find_by_id(conn, id)
         .await?
-        .ok_or_else(|| game_not_found(id))?;
+        .ok_or_else(game_not_found)?;
 
     if item.storyteller_id != user_id {
-        return Err(ApiError::Authorization(
-            "You can only update your own games".to_string(),
-        ));
+        return Err(
+            ApiError::new(ErrorCode::Forbidden).with_detail("You can only update your own games")
+        );
     }
 
     // Diesel refuse un UPDATE sans aucun champ à modifier.
@@ -217,15 +217,15 @@ pub async fn update(
     ))
 }
 
-pub async fn delete(conn: &mut AsyncPgConnection, id: Uuid, user_id: Uuid) -> Result<(), ApiError> {
+pub async fn delete(conn: &mut AsyncPgConnection, user_id: Uuid, id: Uuid) -> Result<(), ApiError> {
     let item = GameRepository::find_by_id(conn, id)
         .await?
-        .ok_or_else(|| game_not_found(id))?;
+        .ok_or_else(game_not_found)?;
 
     if item.storyteller_id != user_id {
-        return Err(ApiError::Authorization(
-            "You can only delete your own games".to_string(),
-        ));
+        return Err(
+            ApiError::new(ErrorCode::Forbidden).with_detail("You can only delete your own games")
+        );
     }
 
     GameRepository::delete(conn, id).await?;
@@ -254,12 +254,11 @@ pub async fn join(
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let game = GameRepository::find_by_room_code_for_update(conn, &room_code)
             .await?
-            .ok_or_else(|| ApiError::NotFound("No game with this room code".to_string()))?;
+            .ok_or_else(|| ApiError::new(ErrorCode::RoomCodeNotFound))?;
 
         if game.storyteller_id == user_id {
-            return Err(ApiError::Conflict(
-                "The storyteller cannot join their own game as a player".to_string(),
-            ));
+            return Err(ApiError::new(ErrorCode::Conflict)
+                .with_detail("The storyteller cannot join their own game as a player"));
         }
 
         if let Some(player) =
@@ -272,14 +271,12 @@ pub async fn join(
         }
 
         if game.status != GameStatus::Lobby {
-            return Err(ApiError::Conflict(
-                "The game has already started".to_string(),
-            ));
+            return Err(ApiError::new(ErrorCode::GameAlreadyStarted));
         }
 
         let joined = GamePlayerRepository::count_by_game(conn, game.id).await?;
         if joined >= i64::from(game.player_count) {
-            return Err(ApiError::Conflict("The game is full".to_string()));
+            return Err(ApiError::new(ErrorCode::GameFull));
         }
 
         let player = GamePlayerRepository::create(
@@ -312,8 +309,8 @@ pub async fn join(
 /// Joueurs de la partie (vue publique), réservé aux membres.
 pub async fn get_players(
     conn: &mut AsyncPgConnection,
-    id: Uuid,
     user_id: Uuid,
+    id: Uuid,
 ) -> Result<Vec<PlayerResponse>, ApiError> {
     let game = load_game_for_member(conn, id, user_id).await?;
     let players = GamePlayerRepository::find_by_game_with_pseudo(conn, game.id).await?;
@@ -321,26 +318,24 @@ pub async fn get_players(
 }
 
 /// Un joueur quitte la partie, seulement pendant le `LOBBY`.
-pub async fn leave(conn: &mut AsyncPgConnection, id: Uuid, user_id: Uuid) -> Result<(), ApiError> {
+pub async fn leave(conn: &mut AsyncPgConnection, user_id: Uuid, id: Uuid) -> Result<(), ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let game = GameRepository::find_by_id_for_update(conn, id)
             .await?
-            .ok_or_else(|| game_not_found(id))?;
+            .ok_or_else(game_not_found)?;
 
         let player = match find_membership(conn, &game, user_id).await? {
             Some(Membership::Player(player)) => player,
             Some(Membership::Storyteller) => {
-                return Err(ApiError::Conflict(
-                    "The storyteller cannot leave their own game".to_string(),
-                ));
+                return Err(ApiError::new(ErrorCode::Conflict)
+                    .with_detail("The storyteller cannot leave their own game"));
             }
-            None => return Err(game_not_found(id)),
+            None => return Err(game_not_found()),
         };
 
         if game.status != GameStatus::Lobby {
-            return Err(ApiError::Conflict(
-                "Players can only leave before the game starts".to_string(),
-            ));
+            return Err(ApiError::new(ErrorCode::WrongPhase)
+                .with_detail("Players can only leave before the game starts"));
         }
 
         GamePlayerRepository::delete(conn, player.id).await?;
@@ -359,37 +354,33 @@ pub async fn leave(conn: &mut AsyncPgConnection, id: Uuid, user_id: Uuid) -> Res
 /// Le conteur exclut un joueur, seulement pendant le `LOBBY`.
 pub async fn kick_player(
     conn: &mut AsyncPgConnection,
+    user_id: Uuid,
     id: Uuid,
     player_id: Uuid,
-    user_id: Uuid,
 ) -> Result<(), ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let game = GameRepository::find_by_id_for_update(conn, id)
             .await?
-            .ok_or_else(|| game_not_found(id))?;
+            .ok_or_else(game_not_found)?;
 
         match find_membership(conn, &game, user_id).await? {
             Some(Membership::Storyteller) => {}
             Some(Membership::Player(_)) => {
-                return Err(ApiError::Authorization(
-                    "Only the storyteller can remove a player".to_string(),
-                ));
+                return Err(ApiError::new(ErrorCode::Forbidden)
+                    .with_detail("Only the storyteller can remove a player"));
             }
-            None => return Err(game_not_found(id)),
+            None => return Err(game_not_found()),
         }
 
         if game.status != GameStatus::Lobby {
-            return Err(ApiError::Conflict(
-                "Players can only be removed before the game starts".to_string(),
-            ));
+            return Err(ApiError::new(ErrorCode::WrongPhase)
+                .with_detail("Players can only be removed before the game starts"));
         }
 
         let player = GamePlayerRepository::find_by_id(conn, player_id)
             .await?
             .filter(|p| p.game_id == game.id)
-            .ok_or_else(|| {
-                ApiError::NotFound(format!("Player '{}' not found in this game", player_id))
-            })?;
+            .ok_or_else(|| ApiError::new(ErrorCode::PlayerNotFound))?;
 
         GamePlayerRepository::delete(conn, player.id).await?;
         log_public_event(
@@ -427,7 +418,7 @@ pub(crate) fn role_summary(
     roles
         .get(role_id)
         .map(RoleSummary::from)
-        .ok_or_else(|| ApiError::InternalServer(format!("Unknown role '{role_id}'")))
+        .ok_or_else(|| ApiError::internal(format!("Unknown role '{role_id}'")))
 }
 
 /// Le conteur lance la partie : passage en `DISTRIBUTION`.
@@ -438,28 +429,28 @@ pub(crate) fn role_summary(
 /// - Les cartes sont mélangées (leur position ne révèle rien) et l'ordre de pioche est tiré au hasard.
 pub async fn start(
     conn: &mut AsyncPgConnection,
-    id: Uuid,
     user_id: Uuid,
+    id: Uuid,
 ) -> Result<GameResponse, ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let game = GameRepository::find_by_id_for_update(conn, id)
             .await?
-            .ok_or_else(|| game_not_found(id))?;
+            .ok_or_else(game_not_found)?;
         require_storyteller(conn, &game, user_id, "start the game").await?;
 
         if game.status != GameStatus::Lobby {
-            return Err(ApiError::Conflict(
-                "The game has already started".to_string(),
-            ));
+            return Err(ApiError::new(ErrorCode::GameAlreadyStarted));
         }
 
         let players = GamePlayerRepository::find_by_game(conn, game.id).await?;
         if players.len() != game.player_count as usize {
-            return Err(ApiError::Conflict(format!(
-                "The table is not complete: {}/{} players",
-                players.len(),
-                game.player_count
-            )));
+            return Err(
+                ApiError::new(ErrorCode::TableIncomplete).with_detail(format!(
+                    "The table is not complete: {}/{} players",
+                    players.len(),
+                    game.player_count
+                )),
+            );
         }
 
         // Composition : celle du conteur, sinon une composition par défaut
@@ -468,14 +459,14 @@ pub async fn start(
             let template = CompositionTemplateRepository::find_by_id(conn, game.player_count)
                 .await?
                 .ok_or_else(|| {
-                    ApiError::BadRequest(format!(
+                    ApiError::new(ErrorCode::BadRequest).with_detail(format!(
                         "No default composition for {} players",
                         game.player_count
                     ))
                 })?;
             let roles = RoleRepository::find_by_script(conn, &game.script_id).await?;
             let drawn = draw_composition(&roles, &template, &mut rand::rng())
-                .map_err(ApiError::InternalServer)?;
+                .map_err(ApiError::internal)?;
             let new_cards = drawn
                 .into_iter()
                 .map(|card| NewGameCard {
@@ -487,7 +478,7 @@ pub async fn start(
             cards = GameCardRepository::create_many(conn, new_cards).await?;
         }
         if cards.len() != players.len() {
-            return Err(ApiError::Conflict(format!(
+            return Err(ApiError::new(ErrorCode::Conflict).with_detail(format!(
                 "The composition has {} cards for {} players",
                 cards.len(),
                 players.len()
@@ -562,15 +553,15 @@ pub async fn start(
 /// le conteur voit aussi le rôle réel et le rôle affiché de chaque carte.
 pub async fn get_cards(
     conn: &mut AsyncPgConnection,
-    id: Uuid,
     user_id: Uuid,
+    id: Uuid,
 ) -> Result<DistributionResponse, ApiError> {
     let game = GameRepository::find_by_id(conn, id)
         .await?
-        .ok_or_else(|| game_not_found(id))?;
+        .ok_or_else(game_not_found)?;
     let membership = find_membership(conn, &game, user_id)
         .await?
-        .ok_or_else(|| game_not_found(id))?;
+        .ok_or_else(game_not_found)?;
 
     let roles = load_roles(conn, &game.script_id).await?;
     let is_storyteller = matches!(membership, Membership::Storyteller);
@@ -628,30 +619,31 @@ pub async fn get_cards(
 /// Après la dernière carte, la partie passe en `FIRST_NIGHT`.
 pub async fn pick_card(
     conn: &mut AsyncPgConnection,
+    user_id: Uuid,
     id: Uuid,
     position: i32,
-    user_id: Uuid,
     payload: PickCardRequest,
 ) -> Result<PickCardResponse, ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let game = GameRepository::find_by_id_for_update(conn, id)
             .await?
-            .ok_or_else(|| game_not_found(id))?;
+            .ok_or_else(game_not_found)?;
         let membership = find_membership(conn, &game, user_id)
             .await?
-            .ok_or_else(|| game_not_found(id))?;
+            .ok_or_else(game_not_found)?;
 
         if game.status != GameStatus::Distribution {
-            return Err(ApiError::Conflict(
-                "Cards can only be picked during the distribution".to_string(),
-            ));
+            return Err(ApiError::new(ErrorCode::WrongPhase)
+                .with_detail("Cards can only be picked during the distribution"));
         }
 
         let current = GamePlayerRepository::find_current_picker(conn, game.id)
             .await?
-            .ok_or_else(|| ApiError::Conflict("All cards have been picked".to_string()))?;
+            .ok_or_else(|| {
+                ApiError::new(ErrorCode::Conflict).with_detail("All cards have been picked")
+            })?;
 
-        let not_your_turn = || ApiError::Authorization("It is not your turn to pick".to_string());
+        let not_your_turn = || ApiError::new(ErrorCode::NotYourTurn);
         match membership {
             Membership::Player(player) if player.id == current.id => {}
             Membership::Player(_) => return Err(not_your_turn()),
@@ -659,8 +651,8 @@ pub async fn pick_card(
                 Some(player_id) if player_id == current.id => {}
                 Some(_) => return Err(not_your_turn()),
                 None => {
-                    return Err(ApiError::BadRequest(
-                        "The storyteller must give the player_id of the current player".to_string(),
+                    return Err(ApiError::new(ErrorCode::BadRequest).with_detail(
+                        "The storyteller must give the player_id of the current player",
                     ));
                 }
             },
@@ -668,12 +660,15 @@ pub async fn pick_card(
 
         let card = GameCardRepository::pick(conn, game.id, position, current.id)
             .await?
-            .ok_or_else(|| ApiError::Conflict(format!("Card {position} is not available")))?;
+            .ok_or_else(|| {
+                ApiError::new(ErrorCode::CardNotAvailable)
+                    .with_detail(format!("Card {position} is not available"))
+            })?;
 
         let roles = load_roles(conn, &game.script_id).await?;
         let real_role = roles
             .get(&card.role_id)
-            .ok_or_else(|| ApiError::InternalServer(format!("Unknown role '{}'", card.role_id)))?;
+            .ok_or_else(|| ApiError::internal(format!("Unknown role '{}'", card.role_id)))?;
         let alignment = real_role.default_alignment;
         let shown_role = role_summary(
             &roles,
@@ -741,7 +736,7 @@ pub async fn pick_card(
                 },
             )
             .await?;
-            crate::modules::night::service::create_night_steps(conn, &game).await?;
+            crate::modules::game::night::service::create_night_steps(conn, &game).await?;
             log_public_event(
                 conn,
                 &game,
@@ -771,8 +766,8 @@ pub async fn pick_card(
 /// (créés au besoin, mot de passe `seed::DEV_USERS_PASSWORD`). Sert à tester une partie seul.
 pub async fn dev_fill(
     conn: &mut AsyncPgConnection,
-    id: Uuid,
     user_id: Uuid,
+    id: Uuid,
 ) -> Result<Vec<PlayerResponse>, ApiError> {
     use crate::db::schema::{game_players, users};
     use crate::db::user::model::NewUser;
@@ -785,9 +780,8 @@ pub async fn dev_fill(
         .filter(|p| p.starts_with("joueur"))
         .collect();
 
-    // Coût bcrypt minimal, comme le seeder : ces comptes ne servent qu'en local
-    let hash = bcrypt::hash(crate::seed::DEV_USERS_PASSWORD, 4)
-        .map_err(|e| ApiError::InternalServer(e.to_string()))?;
+    // Coût bcrypt réduit en debug (cf. common::password) : ces comptes ne servent qu'en local
+    let hash = hash_password(crate::seed::DEV_USERS_PASSWORD).await?;
     let new_users: Vec<NewUser> = pseudos
         .iter()
         .map(|pseudo| NewUser {
@@ -800,13 +794,11 @@ pub async fn dev_fill(
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let game = GameRepository::find_by_id_for_update(conn, id)
             .await?
-            .ok_or_else(|| game_not_found(id))?;
+            .ok_or_else(game_not_found)?;
         require_storyteller(conn, &game, user_id, "fill the table").await?;
 
         if game.status != GameStatus::Lobby {
-            return Err(ApiError::Conflict(
-                "The game has already started".to_string(),
-            ));
+            return Err(ApiError::new(ErrorCode::GameAlreadyStarted));
         }
 
         diesel::insert_into(users::table)

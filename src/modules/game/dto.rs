@@ -1,4 +1,4 @@
-use chrono::NaiveDateTime;
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -18,8 +18,8 @@ pub struct GameResponse {
     pub player_count: i32,
     pub current_round: i32,
     pub winner: Option<Alignment>,
-    pub created_at: NaiveDateTime,
-    pub updated_at: NaiveDateTime,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
 }
 
 impl From<Game> for GameResponse {
@@ -90,7 +90,7 @@ pub struct PlayerResponse {
     pub seat_position: Option<i32>,
     pub is_alive: bool,
     pub has_ghost_vote: bool,
-    pub joined_at: NaiveDateTime,
+    pub joined_at: DateTime<Utc>,
 }
 
 impl From<(GamePlayer, String)> for PlayerResponse {

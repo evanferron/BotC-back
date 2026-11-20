@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use diesel_async::{AsyncConnection, AsyncPgConnection};
 use uuid::Uuid;
 
-use crate::core::errors::ApiError;
+use crate::common::error::{ApiError, ErrorCode};
 use crate::db::demon_bluff::model::NewDemonBluff;
 use crate::db::demon_bluff::repository::DemonBluffRepository;
 use crate::db::game::model::{Game, GameChangeset, GameStatus};
@@ -20,20 +20,21 @@ use crate::db::night_action::model::{
 use crate::db::night_action::repository::NightActionRepository;
 use crate::db::player_message::model::{MessageKind, NewPlayerMessage};
 use crate::db::player_message::repository::PlayerMessageRepository;
+use crate::db::repository::prelude::*;
 use crate::db::role::model::{ActionKind, CharacterType, Role};
 use crate::db::role::repository::RoleRepository;
 use crate::modules::game::dto::RoleSummary;
-use crate::modules::game::service::{
-    Membership, find_membership, game_not_found, load_game_for_member, load_roles, log_event,
-    log_public_event, require_storyteller,
-};
-use crate::modules::night::dto::{
+use crate::modules::game::night::dto::{
     AddStepRequest, EndNightRequest, EndNightResponse, MessageResponse, NightPromptResponse,
     NightResponse, NightStepResponse, PromptResponse, ResolveStepRequest, SendMessageRequest,
     StepActor, StepChoice, StepDecision,
 };
-use crate::modules::night::plan::{
+use crate::modules::game::night::plan::{
     CUSTOM_STEP, DEMON_INFO, MINION_INFO, draw_demon_bluffs, plan_night,
+};
+use crate::modules::game::service::{
+    Membership, find_membership, game_not_found, load_game_for_member, load_roles, log_event,
+    log_public_event, require_storyteller,
 };
 
 fn is_night(status: GameStatus) -> bool {
@@ -41,7 +42,7 @@ fn is_night(status: GameStatus) -> bool {
 }
 
 fn not_night() -> ApiError {
-    ApiError::Conflict("The game is not in a night phase".to_string())
+    ApiError::new(ErrorCode::WrongPhase).with_detail("The game is not in a night phase")
 }
 
 /// Partie verrouillée dont le compte est le conteur.
@@ -53,7 +54,7 @@ async fn lock_game_as_storyteller(
 ) -> Result<Game, ApiError> {
     let game = GameRepository::find_by_id_for_update(conn, id)
         .await?
-        .ok_or_else(|| game_not_found(id))?;
+        .ok_or_else(game_not_found)?;
     require_storyteller(conn, &game, user_id, action).await?;
     Ok(game)
 }
@@ -70,13 +71,14 @@ async fn load_game_as_player(
     } else {
         GameRepository::find_by_id(conn, id).await?
     }
-    .ok_or_else(|| game_not_found(id))?;
+    .ok_or_else(game_not_found)?;
     match find_membership(conn, &game, user_id).await? {
         Some(Membership::Player(player)) => Ok((game, player)),
-        Some(Membership::Storyteller) => Err(ApiError::Authorization(
-            "This route is reserved to players".to_string(),
-        )),
-        None => Err(game_not_found(id)),
+        Some(Membership::Storyteller) => {
+            Err(ApiError::new(ErrorCode::Forbidden)
+                .with_detail("This route is reserved to players"))
+        }
+        None => Err(game_not_found()),
     }
 }
 
@@ -89,16 +91,15 @@ async fn load_step(
     NightActionRepository::find_by_id(conn, step_id)
         .await?
         .filter(|s| s.game_id == game.id && s.round_number == game.current_round)
-        .ok_or_else(|| ApiError::NotFound(format!("Night step '{step_id}' not found")))
+        .ok_or_else(|| ApiError::new(ErrorCode::NightStepNotFound))
 }
 
 fn ensure_player_in_game(players: &[GamePlayer], id: Uuid) -> Result<(), ApiError> {
     if players.iter().any(|p| p.id == id) {
         Ok(())
     } else {
-        Err(ApiError::BadRequest(format!(
-            "Player '{id}' is not in this game"
-        )))
+        Err(ApiError::new(ErrorCode::BadRequest)
+            .with_detail(format!("Player '{id}' is not in this game")))
     }
 }
 
@@ -106,9 +107,8 @@ fn ensure_role_in_script(roles: &HashMap<String, Role>, id: &str) -> Result<(), 
     if roles.contains_key(id) {
         Ok(())
     } else {
-        Err(ApiError::BadRequest(format!(
-            "Role '{id}' is not in this script"
-        )))
+        Err(ApiError::new(ErrorCode::BadRequest)
+            .with_detail(format!("Role '{id}' is not in this script")))
     }
 }
 
@@ -122,7 +122,7 @@ fn validate_choice(
     players: &[GamePlayer],
     roles: &HashMap<String, Role>,
 ) -> Result<Targets, ApiError> {
-    let bad = |msg: &str| Err(ApiError::BadRequest(msg.to_string()));
+    let bad = |msg: &str| Err(ApiError::new(ErrorCode::BadRequest).with_detail(msg));
     match kind {
         ActionKind::ChooseOnePlayer => {
             let (Some(target), None, None) = (
@@ -225,12 +225,12 @@ pub async fn create_night_steps(conn: &mut AsyncPgConnection, game: &Game) -> Re
 /// Étapes de la nuit en cours (ou de la dernière nuit jouée), réservé au conteur.
 pub async fn get_night(
     conn: &mut AsyncPgConnection,
-    id: Uuid,
     user_id: Uuid,
+    id: Uuid,
 ) -> Result<NightResponse, ApiError> {
     let game = GameRepository::find_by_id(conn, id)
         .await?
-        .ok_or_else(|| game_not_found(id))?;
+        .ok_or_else(game_not_found)?;
     require_storyteller(conn, &game, user_id, "see the night steps").await?;
 
     let is_first_night = game.current_round == 1;
@@ -378,9 +378,9 @@ async fn send_team_info(
 /// Les étapes d'équipe envoient directement les informations et sont terminées.
 pub async fn activate_step(
     conn: &mut AsyncPgConnection,
+    user_id: Uuid,
     id: Uuid,
     step_id: Uuid,
-    user_id: Uuid,
 ) -> Result<(), ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let game = lock_game_as_storyteller(conn, id, user_id, "run the night").await?;
@@ -389,9 +389,8 @@ pub async fn activate_step(
         }
         let step = load_step(conn, &game, step_id).await?;
         if step.status != ActionStatus::Pending {
-            return Err(ApiError::Conflict(
-                "Only a pending step can be activated".to_string(),
-            ));
+            return Err(ApiError::new(ErrorCode::InvalidStepState)
+                .with_detail("Only a pending step can be activated"));
         }
 
         let status = if step.action_type == MINION_INFO || step.action_type == DEMON_INFO {
@@ -399,7 +398,8 @@ pub async fn activate_step(
             ActionStatus::Accepted
         } else {
             let actor_id = step.actor_id.ok_or_else(|| {
-                ApiError::Conflict("No player has this role: skip the step".to_string())
+                ApiError::new(ErrorCode::InvalidStepState)
+                    .with_detail("No player has this role: skip the step")
             })?;
             if step.action_kind == ActionKind::None {
                 ActionStatus::Accepted
@@ -418,8 +418,7 @@ pub async fn activate_step(
             }
         };
 
-        let resolved_at =
-            (status == ActionStatus::Accepted).then(|| chrono::Utc::now().naive_utc());
+        let resolved_at = (status == ActionStatus::Accepted).then(chrono::Utc::now);
         NightActionRepository::update(
             conn,
             step.id,
@@ -461,9 +460,9 @@ async fn close_prompt(
 /// (« choisir à sa place ») : la demande du joueur est alors fermée.
 pub async fn resolve_step(
     conn: &mut AsyncPgConnection,
+    user_id: Uuid,
     id: Uuid,
     step_id: Uuid,
-    user_id: Uuid,
     payload: ResolveStepRequest,
 ) -> Result<(), ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
@@ -476,29 +475,28 @@ pub async fn resolve_step(
             step.status,
             ActionStatus::WaitingPlayer | ActionStatus::Received
         ) {
-            return Err(ApiError::Conflict(
-                "Only a step waiting for or holding a choice can be resolved".to_string(),
-            ));
+            return Err(ApiError::new(ErrorCode::InvalidStepState)
+                .with_detail("Only a step waiting for or holding a choice can be resolved"));
         }
 
         let mut changeset = NightActionChangeset {
             storyteller_note: Some(payload.note.clone()),
-            resolved_at: Some(Some(chrono::Utc::now().naive_utc())),
+            resolved_at: Some(Some(chrono::Utc::now())),
             ..Default::default()
         };
         match payload.decision {
             StepDecision::Accepted => {
                 if step.status != ActionStatus::Received {
-                    return Err(ApiError::Conflict(
-                        "There is no choice to accept yet".to_string(),
-                    ));
+                    return Err(ApiError::new(ErrorCode::InvalidStepState)
+                        .with_detail("There is no choice to accept yet"));
                 }
                 changeset.status = Some(ActionStatus::Accepted);
             }
             StepDecision::Ignored => changeset.status = Some(ActionStatus::Ignored),
             StepDecision::Modified => {
                 let choice = payload.choice.as_ref().ok_or_else(|| {
-                    ApiError::BadRequest("A modified decision needs a choice".to_string())
+                    ApiError::new(ErrorCode::BadRequest)
+                        .with_detail("A modified decision needs a choice")
                 })?;
                 let players = GamePlayerRepository::find_by_game(conn, game.id).await?;
                 let roles = load_roles(conn, &game.script_id).await?;
@@ -539,9 +537,9 @@ pub async fn resolve_step(
 /// Le conteur passe une étape (rôle absent, joueur mort, choix inutile…).
 pub async fn skip_step(
     conn: &mut AsyncPgConnection,
+    user_id: Uuid,
     id: Uuid,
     step_id: Uuid,
-    user_id: Uuid,
 ) -> Result<(), ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let game = lock_game_as_storyteller(conn, id, user_id, "run the night").await?;
@@ -553,7 +551,9 @@ pub async fn skip_step(
             step.status,
             ActionStatus::Pending | ActionStatus::WaitingPlayer | ActionStatus::Received
         ) {
-            return Err(ApiError::Conflict("This step is already done".to_string()));
+            return Err(
+                ApiError::new(ErrorCode::InvalidStepState).with_detail("This step is already done")
+            );
         }
         close_prompt(conn, &game, &step, user_id).await?;
         NightActionRepository::update(
@@ -561,7 +561,7 @@ pub async fn skip_step(
             step.id,
             NightActionChangeset {
                 status: Some(ActionStatus::Skipped),
-                resolved_at: Some(Some(chrono::Utc::now().naive_utc())),
+                resolved_at: Some(Some(chrono::Utc::now())),
                 ..Default::default()
             },
         )
@@ -574,8 +574,8 @@ pub async fn skip_step(
 /// Le conteur ajoute une étape à la fin de la nuit.
 pub async fn add_step(
     conn: &mut AsyncPgConnection,
-    id: Uuid,
     user_id: Uuid,
+    id: Uuid,
     payload: AddStepRequest,
 ) -> Result<(), ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
@@ -616,8 +616,8 @@ pub async fn add_step(
 /// Les étapes non traitées sont passées et renvoyées.
 pub async fn end_night(
     conn: &mut AsyncPgConnection,
-    id: Uuid,
     user_id: Uuid,
+    id: Uuid,
     payload: EndNightRequest,
 ) -> Result<EndNightResponse, ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
@@ -632,12 +632,12 @@ pub async fn end_night(
         deaths.dedup();
         for player_id in &deaths {
             let player = players.iter().find(|p| p.id == *player_id).ok_or_else(|| {
-                ApiError::BadRequest(format!("Player '{player_id}' is not in this game"))
+                ApiError::new(ErrorCode::BadRequest)
+                    .with_detail(format!("Player '{player_id}' is not in this game"))
             })?;
             if !player.is_alive {
-                return Err(ApiError::BadRequest(format!(
-                    "Player '{player_id}' is already dead"
-                )));
+                return Err(ApiError::new(ErrorCode::BadRequest)
+                    .with_detail(format!("Player '{player_id}' is already dead")));
             }
         }
 
@@ -655,7 +655,7 @@ pub async fn end_night(
                     step.id,
                     NightActionChangeset {
                         status: Some(ActionStatus::Skipped),
-                        resolved_at: Some(Some(chrono::Utc::now().naive_utc())),
+                        resolved_at: Some(Some(chrono::Utc::now())),
                         ..Default::default()
                     },
                 )
@@ -712,15 +712,14 @@ pub async fn end_night(
 /// Le conteur fait tomber la nuit depuis le jour : nouvelle manche et nouvelles étapes.
 pub async fn start_night(
     conn: &mut AsyncPgConnection,
-    id: Uuid,
     user_id: Uuid,
+    id: Uuid,
 ) -> Result<(), ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let game = lock_game_as_storyteller(conn, id, user_id, "start the night").await?;
         if !matches!(game.status, GameStatus::Day | GameStatus::Council) {
-            return Err(ApiError::Conflict(
-                "The night can only start during the day".to_string(),
-            ));
+            return Err(ApiError::new(ErrorCode::WrongPhase)
+                .with_detail("The night can only start during the day"));
         }
         let game = GameRepository::update(
             conn,
@@ -752,8 +751,8 @@ pub async fn start_night(
 /// Demande en cours du joueur, ou `null`. Même forme pour tous, jour comme nuit.
 pub async fn get_prompt(
     conn: &mut AsyncPgConnection,
-    id: Uuid,
     user_id: Uuid,
+    id: Uuid,
 ) -> Result<NightPromptResponse, ApiError> {
     let (game, player) = load_game_as_player(conn, id, user_id, false).await?;
     let prompt = if is_night(game.status) {
@@ -772,8 +771,8 @@ pub async fn get_prompt(
 /// Le joueur répond à sa demande en cours.
 pub async fn respond(
     conn: &mut AsyncPgConnection,
-    id: Uuid,
     user_id: Uuid,
+    id: Uuid,
     choice: StepChoice,
 ) -> Result<(), ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
@@ -788,7 +787,9 @@ pub async fn respond(
             player.id,
         )
         .await?
-        .ok_or_else(|| ApiError::Conflict("Nothing is expected from you".to_string()))?;
+        .ok_or_else(|| {
+            ApiError::new(ErrorCode::InvalidStepState).with_detail("Nothing is expected from you")
+        })?;
 
         let players = GamePlayerRepository::find_by_game(conn, game.id).await?;
         let roles = load_roles(conn, &game.script_id).await?;
@@ -833,29 +834,28 @@ pub async fn respond(
 /// Le conteur envoie une information privée à un joueur.
 pub async fn send_message(
     conn: &mut AsyncPgConnection,
+    user_id: Uuid,
     id: Uuid,
     recipient_id: Uuid,
-    user_id: Uuid,
     payload: SendMessageRequest,
 ) -> Result<MessageResponse, ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let game = lock_game_as_storyteller(conn, id, user_id, "send a message").await?;
         if matches!(game.status, GameStatus::Lobby | GameStatus::Distribution) {
-            return Err(ApiError::Conflict(
-                "Messages can only be sent once the game has started".to_string(),
-            ));
+            return Err(ApiError::new(ErrorCode::WrongPhase)
+                .with_detail("Messages can only be sent once the game has started"));
         }
         let players = GamePlayerRepository::find_by_game(conn, game.id).await?;
         if !players.iter().any(|p| p.id == recipient_id) {
-            return Err(ApiError::NotFound(format!(
-                "Player '{recipient_id}' not found in this game"
-            )));
+            return Err(ApiError::new(ErrorCode::PlayerNotFound));
         }
         if let Some(step_id) = payload.night_action_id {
             NightActionRepository::find_by_id(conn, step_id)
                 .await?
                 .filter(|s| s.game_id == game.id)
-                .ok_or_else(|| ApiError::BadRequest("Unknown night step".to_string()))?;
+                .ok_or_else(|| {
+                    ApiError::new(ErrorCode::BadRequest).with_detail("Unknown night step")
+                })?;
         }
 
         let content = payload
@@ -864,7 +864,7 @@ pub async fn send_message(
             .map(str::trim)
             .filter(|c| !c.is_empty())
             .map(str::to_string);
-        let bad = |msg: &str| Err(ApiError::BadRequest(msg.to_string()));
+        let bad = |msg: &str| Err(ApiError::new(ErrorCode::BadRequest).with_detail(msg));
         let data = match payload.kind {
             MessageKind::Text => {
                 if content.is_none() {
@@ -935,8 +935,8 @@ pub async fn send_message(
 /// Messages reçus par le joueur, du plus ancien au plus récent.
 pub async fn get_messages(
     conn: &mut AsyncPgConnection,
-    id: Uuid,
     user_id: Uuid,
+    id: Uuid,
 ) -> Result<Vec<MessageResponse>, ApiError> {
     let (_, player) = load_game_as_player(conn, id, user_id, false).await?;
     Ok(PlayerMessageRepository::find_by_recipient(conn, player.id)
@@ -949,15 +949,15 @@ pub async fn get_messages(
 /// Le joueur a lu un message (« Compris »).
 pub async fn read_message(
     conn: &mut AsyncPgConnection,
+    user_id: Uuid,
     id: Uuid,
     message_id: Uuid,
-    user_id: Uuid,
 ) -> Result<(), ApiError> {
     let (_, player) = load_game_as_player(conn, id, user_id, false).await?;
     let message = PlayerMessageRepository::find_by_id(conn, message_id)
         .await?
         .filter(|m| m.recipient_id == player.id)
-        .ok_or_else(|| ApiError::NotFound(format!("Message '{message_id}' not found")))?;
+        .ok_or_else(|| ApiError::new(ErrorCode::MessageNotFound))?;
     if message.read_at.is_none() {
         PlayerMessageRepository::mark_read(conn, message.id).await?;
     }
@@ -967,8 +967,8 @@ pub async fn read_message(
 /// Rôles du script de la partie, pour les membres (choix d'un rôle, rôles bluff…).
 pub async fn get_script_roles(
     conn: &mut AsyncPgConnection,
-    id: Uuid,
     user_id: Uuid,
+    id: Uuid,
 ) -> Result<Vec<RoleSummary>, ApiError> {
     let game = load_game_for_member(conn, id, user_id).await?;
     Ok(RoleRepository::find_by_script(conn, &game.script_id)

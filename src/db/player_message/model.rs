@@ -9,9 +9,7 @@ use crate::db::game::model::Game;
 
 /// Modèle Diesel représentant une ligne de la table `player_messages` :
 /// message privé du conteur vers un joueur. À n'envoyer qu'à son destinataire.
-#[derive(
-    Debug, Clone, Queryable, Selectable, Identifiable, Associations,
-)]
+#[derive(Debug, Clone, Queryable, Selectable, Identifiable, Associations)]
 #[diesel(table_name = crate::db::schema::player_messages)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
 #[diesel(belongs_to(Game))]

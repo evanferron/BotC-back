@@ -113,8 +113,8 @@ pub fn load_scripts() -> Result<Vec<ScriptData>, SeedError> {
     SCRIPT_FILES
         .iter()
         .map(|(path, content)| {
-            let script: ScriptData = serde_json::from_str(content)
-                .map_err(|err| format!("{path} illisible : {err}"))?;
+            let script: ScriptData =
+                serde_json::from_str(content).map_err(|err| format!("{path} illisible : {err}"))?;
             validate_script(&script).map_err(|err| format!("{path} invalide : {err}"))?;
             Ok(script)
         })
@@ -214,9 +214,7 @@ pub struct SeedReport {
 
 /// Insère ou met à jour tous les scripts embarqués et leurs rôles, en une transaction.
 /// Les rôles absents des données ne sont pas supprimés (une partie peut encore les référencer).
-pub async fn seed_reference_data(
-    conn: &mut AsyncPgConnection,
-) -> Result<SeedReport, SeedError> {
+pub async fn seed_reference_data(conn: &mut AsyncPgConnection) -> Result<SeedReport, SeedError> {
     let scripts_data = load_scripts()?;
 
     conn.transaction::<_, SeedError, _>(async move |conn| {

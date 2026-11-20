@@ -28,7 +28,7 @@ use crate::common::middlewares::rate_limit::rate_limit;
 use crate::common::middlewares::request_id::{X_REQUEST_ID, request_id};
 use crate::common::state::AppState;
 use crate::config::HttpConfig;
-use crate::modules::{auth, game, health, night, user};
+use crate::modules::{auth, game, health, user};
 
 /// Routes des modules, montées sous `/api`, avec leur documentation OpenAPI.
 ///
@@ -38,8 +38,7 @@ fn api_router() -> OpenApiRouter<AppState> {
         .merge(health::routes())
         .merge(auth::routes())
         .merge(user::routes())
-        .merge(game::routes())
-        .merge(night::routes());
+        .merge(game::routes());
 
     OpenApiRouter::with_openapi(openapi::ApiDoc::openapi()).nest("/api", modules)
 }

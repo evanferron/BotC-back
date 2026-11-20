@@ -39,7 +39,11 @@ pub async fn run(config: Config) -> Result<(), BoxError> {
     let mut conn = AsyncPgConnection::establish(&config.database.url).await?;
     let report = seed::seed_reference_data(&mut conn).await?;
     drop(conn);
-    tracing::info!(scripts = report.scripts, roles = report.roles, "Reference data synced");
+    tracing::info!(
+        scripts = report.scripts,
+        roles = report.roles,
+        "Reference data synced"
+    );
 
     let pool = db::create_pool(&config.database).await?;
     tracing::info!("Database pool created");

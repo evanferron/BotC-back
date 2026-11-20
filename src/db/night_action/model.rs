@@ -11,9 +11,7 @@ use crate::db::role::model::ActionKind;
 /// Modèle Diesel représentant une ligne de la table `night_actions` : une étape de nuit.
 /// Les étapes sont générées à l'entrée de chaque nuit à partir de l'ordre de nuit des rôles en jeu.
 /// `actor_id`, `target_id` et `second_target_id` référencent `game_players`.
-#[derive(
-    Debug, Clone, Queryable, Selectable, Identifiable, Associations,
-)]
+#[derive(Debug, Clone, Queryable, Selectable, Identifiable, Associations)]
 #[diesel(table_name = crate::db::schema::night_actions)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
 #[diesel(belongs_to(Game))]

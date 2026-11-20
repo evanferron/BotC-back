@@ -5,8 +5,8 @@ use diesel_async::{AsyncPgConnection, RunQueryDsl};
 use uuid::Uuid;
 
 use crate::common::error::ApiError;
-use crate::db::repository::prelude::*;
 use crate::db::game::model::{Game, GameChangeset, NewGame};
+use crate::db::repository::prelude::*;
 use crate::db::schema::game_players;
 use crate::db::schema::games::dsl;
 

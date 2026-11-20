@@ -6,9 +6,7 @@ use crate::db::game::model::Game;
 
 /// Modèle Diesel représentant une ligne de la table `game_cards` : une carte de la composition.
 /// Contient le rôle réel : ne jamais l'exposer à un joueur.
-#[derive(
-    Debug, Clone, Queryable, Selectable, Identifiable, Associations,
-)]
+#[derive(Debug, Clone, Queryable, Selectable, Identifiable, Associations)]
 #[diesel(table_name = crate::db::schema::game_cards)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
 #[diesel(belongs_to(Game))]

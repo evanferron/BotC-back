@@ -9,9 +9,7 @@ use crate::db::game::model::Game;
 
 /// Modèle Diesel représentant une ligne de la table `game_events` : le journal de la partie.
 /// `seq` est interne : ne jamais l'envoyer à un joueur (ses sauts révéleraient une activité de nuit).
-#[derive(
-    Debug, Clone, Queryable, Selectable, Identifiable, Associations,
-)]
+#[derive(Debug, Clone, Queryable, Selectable, Identifiable, Associations)]
 #[diesel(table_name = crate::db::schema::game_events)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
 #[diesel(belongs_to(Game))]
