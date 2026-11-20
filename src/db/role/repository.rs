@@ -9,7 +9,7 @@ impl RoleRepository {
     pub async fn find_by_script(
         conn: &mut diesel_async::AsyncPgConnection,
         script_id: &str,
-    ) -> Result<Vec<Role>, crate::core::errors::ApiError> {
+    ) -> Result<Vec<Role>, crate::common::error::ApiError> {
         use crate::db::schema::roles::dsl;
         use diesel::{ExpressionMethods, QueryDsl, SelectableHelper};
         use diesel_async::RunQueryDsl;
@@ -20,6 +20,6 @@ impl RoleRepository {
             .select(Role::as_select())
             .load::<Role>(conn)
             .await
-            .map_err(crate::core::errors::ApiError::from)
+            .map_err(crate::common::error::ApiError::from)
     }
 }

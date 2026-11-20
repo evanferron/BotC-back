@@ -2,7 +2,7 @@ use diesel::{ExpressionMethods, QueryDsl, SelectableHelper};
 use diesel_async::{AsyncPgConnection, RunQueryDsl};
 use uuid::Uuid;
 
-use crate::core::errors::ApiError;
+use crate::common::error::ApiError;
 use crate::db::nomination::model::{NewNomination, Nomination, NominationChangeset};
 use crate::db::schema::nominations::dsl;
 

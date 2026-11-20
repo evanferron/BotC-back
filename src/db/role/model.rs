@@ -8,7 +8,7 @@ use crate::db::script::model::Script;
 /// Modèle Diesel représentant une ligne de la table `roles`.
 /// L'id est un identifiant lisible (slug), ex. `washerwoman`.
 #[derive(
-    Debug, Clone, Serialize, Deserialize, Queryable, Selectable, Identifiable, Associations,
+    Debug, Clone, Queryable, Selectable, Identifiable, Associations,
 )]
 #[diesel(table_name = crate::db::schema::roles)]
 #[diesel(check_for_backend(diesel::pg::Pg))]

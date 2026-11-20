@@ -1,4 +1,4 @@
-use chrono::NaiveDateTime;
+use chrono::{DateTime, Utc};
 use diesel::prelude::*;
 use diesel_derive_enum::DbEnum;
 use serde::{Deserialize, Serialize};
@@ -10,7 +10,7 @@ use crate::db::game::model::Game;
 /// Modèle Diesel représentant une ligne de la table `game_events` : le journal de la partie.
 /// `seq` est interne : ne jamais l'envoyer à un joueur (ses sauts révéleraient une activité de nuit).
 #[derive(
-    Debug, Clone, Serialize, Deserialize, Queryable, Selectable, Identifiable, Associations,
+    Debug, Clone, Queryable, Selectable, Identifiable, Associations,
 )]
 #[diesel(table_name = crate::db::schema::game_events)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
@@ -31,7 +31,7 @@ pub struct GameEvent {
     pub payload: serde_json::Value,
     /// Action annulée par le conteur.
     pub is_undone: bool,
-    pub created_at: NaiveDateTime,
+    pub created_at: DateTime<Utc>,
 }
 
 /// Modèle pour les insertions (INSERT INTO).

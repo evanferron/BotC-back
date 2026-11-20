@@ -16,7 +16,7 @@ impl DemonBluffRepository {
     pub async fn find_by_game(
         conn: &mut diesel_async::AsyncPgConnection,
         game_id: Uuid,
-    ) -> Result<Vec<DemonBluff>, crate::core::errors::ApiError> {
+    ) -> Result<Vec<DemonBluff>, crate::common::error::ApiError> {
         use crate::db::schema::demon_bluffs::dsl;
         use diesel::{ExpressionMethods, QueryDsl};
         use diesel_async::RunQueryDsl;
@@ -26,14 +26,14 @@ impl DemonBluffRepository {
             .order(dsl::role_id.asc())
             .load::<DemonBluff>(conn)
             .await
-            .map_err(crate::core::errors::ApiError::from)
+            .map_err(crate::common::error::ApiError::from)
     }
 
     /// Enregistre les rôles bluff tirés à la première nuit.
     pub async fn create_many(
         conn: &mut diesel_async::AsyncPgConnection,
         new_items: Vec<crate::db::demon_bluff::model::NewDemonBluff>,
-    ) -> Result<usize, crate::core::errors::ApiError> {
+    ) -> Result<usize, crate::common::error::ApiError> {
         use crate::db::schema::demon_bluffs::dsl;
         use diesel_async::RunQueryDsl;
 
@@ -42,6 +42,6 @@ impl DemonBluffRepository {
             .on_conflict_do_nothing()
             .execute(conn)
             .await
-            .map_err(crate::core::errors::ApiError::from)
+            .map_err(crate::common::error::ApiError::from)
     }
 }

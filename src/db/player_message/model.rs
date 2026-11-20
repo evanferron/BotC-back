@@ -1,4 +1,4 @@
-use chrono::NaiveDateTime;
+use chrono::{DateTime, Utc};
 use diesel::prelude::*;
 use diesel_derive_enum::DbEnum;
 use serde::{Deserialize, Serialize};
@@ -10,7 +10,7 @@ use crate::db::game::model::Game;
 /// Modèle Diesel représentant une ligne de la table `player_messages` :
 /// message privé du conteur vers un joueur. À n'envoyer qu'à son destinataire.
 #[derive(
-    Debug, Clone, Serialize, Deserialize, Queryable, Selectable, Identifiable, Associations,
+    Debug, Clone, Queryable, Selectable, Identifiable, Associations,
 )]
 #[diesel(table_name = crate::db::schema::player_messages)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
@@ -26,8 +26,8 @@ pub struct PlayerMessage {
     pub content: Option<String>,
     /// Données structurées selon `kind` (joueurs, rôles, nombre, oui/non…).
     pub payload: serde_json::Value,
-    pub created_at: NaiveDateTime,
-    pub read_at: Option<NaiveDateTime>,
+    pub created_at: DateTime<Utc>,
+    pub read_at: Option<DateTime<Utc>>,
 }
 
 /// Modèle pour les insertions (INSERT INTO).

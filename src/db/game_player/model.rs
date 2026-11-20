@@ -1,6 +1,5 @@
-use chrono::NaiveDateTime;
+use chrono::{DateTime, Utc};
 use diesel::prelude::*;
-use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::db::game::model::Game;
@@ -10,7 +9,7 @@ use crate::db::role::model::Alignment;
 /// Tout joueur a un compte : `user_id` est obligatoire.
 /// Contient des informations secrètes (rôle, alignement) : ne jamais l'exposer tel quel à un autre joueur.
 #[derive(
-    Debug, Clone, Serialize, Deserialize, Queryable, Selectable, Identifiable, Associations,
+    Debug, Clone, Queryable, Selectable, Identifiable, Associations,
 )]
 #[diesel(table_name = crate::db::schema::game_players)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
@@ -29,7 +28,7 @@ pub struct GamePlayer {
     pub seat_position: Option<i32>,
     /// Ordre de passage pour choisir une carte.
     pub pick_order: Option<i32>,
-    pub joined_at: NaiveDateTime,
+    pub joined_at: DateTime<Utc>,
 }
 
 /// Modèle pour les insertions (INSERT INTO).

@@ -1,4 +1,4 @@
-use chrono::NaiveDateTime;
+use chrono::{DateTime, Utc};
 use diesel::prelude::*;
 use diesel_derive_enum::DbEnum;
 use serde::{Deserialize, Serialize};
@@ -10,7 +10,7 @@ use crate::db::game::model::Game;
 /// Modèle Diesel représentant une ligne de la table `nominations`.
 /// `nominee_id` et `nominator_id` référencent `game_players`.
 #[derive(
-    Debug, Clone, Serialize, Deserialize, Queryable, Selectable, Identifiable, Associations,
+    Debug, Clone, Queryable, Selectable, Identifiable, Associations,
 )]
 #[diesel(table_name = crate::db::schema::nominations)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
@@ -26,8 +26,8 @@ pub struct Nomination {
     pub yes_count: Option<i32>,
     /// Décision du conteur après le vote (`None` tant qu'il n'a pas tranché).
     pub executed: Option<bool>,
-    pub created_at: NaiveDateTime,
-    pub updated_at: NaiveDateTime,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
 }
 
 /// Modèle pour les insertions (INSERT INTO). `status` vaut `NOMINATED` par défaut en DB.

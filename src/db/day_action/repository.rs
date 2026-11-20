@@ -2,7 +2,7 @@ use diesel::{ExpressionMethods, QueryDsl, SelectableHelper};
 use diesel_async::{AsyncPgConnection, RunQueryDsl};
 use uuid::Uuid;
 
-use crate::core::errors::ApiError;
+use crate::common::error::ApiError;
 use crate::db::day_action::model::{DayAction, DayActionChangeset, NewDayAction};
 use crate::db::schema::day_actions::dsl;
 
