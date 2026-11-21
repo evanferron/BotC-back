@@ -1,14 +1,11 @@
 use diesel::prelude::*;
-use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::db::game::model::Game;
 
 /// Modèle Diesel représentant une ligne de la table `player_tokens`
 /// (marqueur posé par le conteur sur un joueur).
-#[derive(
-    Debug, Clone, Serialize, Deserialize, Queryable, Selectable, Identifiable, Associations,
-)]
+#[derive(Debug, Clone, Queryable, Selectable, Identifiable, Associations)]
 #[diesel(table_name = crate::db::schema::player_tokens)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
 #[diesel(belongs_to(Game))]

@@ -2,19 +2,30 @@
 //!
 //! Les données vivent dans `data/scripts/*.json` (embarquées dans le binaire), pas dans le code.
 //! Le seeder est idempotent : il insère ou met à jour, il peut être relancé à tout moment.
-//! Il utilise une connexion Diesel synchrone, comme les migrations.
+//! Appelé au démarrage du serveur (`app::server`), par `bin/seed` et par les tests.
 
 use std::collections::HashSet;
 
-use anyhow::{Context, bail};
-use diesel::pg::PgConnection;
 use diesel::prelude::*;
 use diesel::upsert::excluded;
+use diesel_async::{AsyncConnection, AsyncPgConnection, RunQueryDsl};
 use serde::Deserialize;
+
+use crate::common::password::hash_password;
 
 use crate::db::role::model::{ActionKind, Alignment, CharacterType, NewRole};
 use crate::db::schema::{roles, scripts};
 use crate::db::script::model::NewScript;
+
+/// Erreur du seeder : données invalides ou échec d'écriture (message destiné au développeur).
+pub type SeedError = Box<dyn std::error::Error + Send + Sync>;
+
+/// Arrête la fonction avec un message d'erreur formaté.
+macro_rules! bail {
+    ($($arg:tt)*) => {
+        return Err(format!($($arg)*).into())
+    };
+}
 
 /// Fichiers de scripts embarqués. Ajouter ici un nouveau script.
 const SCRIPT_FILES: &[(&str, &str)] = &[(
@@ -98,20 +109,20 @@ impl RoleData {
 // ---------------------------------------------------------------------------
 
 /// Lit et valide tous les scripts embarqués.
-pub fn load_scripts() -> anyhow::Result<Vec<ScriptData>> {
+pub fn load_scripts() -> Result<Vec<ScriptData>, SeedError> {
     SCRIPT_FILES
         .iter()
         .map(|(path, content)| {
             let script: ScriptData =
-                serde_json::from_str(content).with_context(|| format!("{path} illisible"))?;
-            validate_script(&script).with_context(|| format!("{path} invalide"))?;
+                serde_json::from_str(content).map_err(|err| format!("{path} illisible : {err}"))?;
+            validate_script(&script).map_err(|err| format!("{path} invalide : {err}"))?;
             Ok(script)
         })
         .collect()
 }
 
 /// Vérifie la cohérence d'un script avant de l'écrire en base.
-fn validate_script(script: &ScriptData) -> anyhow::Result<()> {
+fn validate_script(script: &ScriptData) -> Result<(), SeedError> {
     if script.roles.is_empty() {
         bail!("le script {} n'a aucun rôle", script.id);
     }
@@ -175,7 +186,7 @@ fn check_night(
     night: &str,
     order: Option<i32>,
     action: ActionKind,
-) -> anyhow::Result<()> {
+) -> Result<(), SeedError> {
     match (order, action) {
         (Some(_), ActionKind::None) => {
             bail!("rôle {role_id} : réveillé ({night}) sans gabarit d'action")
@@ -203,20 +214,24 @@ pub struct SeedReport {
 
 /// Insère ou met à jour tous les scripts embarqués et leurs rôles, en une transaction.
 /// Les rôles absents des données ne sont pas supprimés (une partie peut encore les référencer).
-pub fn seed_reference_data(conn: &mut PgConnection) -> anyhow::Result<SeedReport> {
+pub async fn seed_reference_data(conn: &mut AsyncPgConnection) -> Result<SeedReport, SeedError> {
     let scripts_data = load_scripts()?;
 
-    conn.transaction(|conn| {
+    conn.transaction::<_, SeedError, _>(async move |conn| {
         let mut report = SeedReport::default();
         for script in &scripts_data {
-            report.roles += seed_script(conn, script)?;
+            report.roles += seed_script(conn, script).await?;
             report.scripts += 1;
         }
         Ok(report)
     })
+    .await
 }
 
-fn seed_script(conn: &mut PgConnection, script: &ScriptData) -> anyhow::Result<usize> {
+async fn seed_script(
+    conn: &mut AsyncPgConnection,
+    script: &ScriptData,
+) -> Result<usize, SeedError> {
     diesel::insert_into(scripts::table)
         .values(&NewScript {
             id: script.id.clone(),
@@ -230,7 +245,8 @@ fn seed_script(conn: &mut PgConnection, script: &ScriptData) -> anyhow::Result<u
             scripts::description.eq(excluded(scripts::description)),
         ))
         .execute(conn)
-        .with_context(|| format!("écriture du script {}", script.id))?;
+        .await
+        .map_err(|err| format!("écriture du script {} : {err}", script.id))?;
 
     // L'ordre de nuit est unique par script : on libère les places avant de réécrire,
     // sinon échanger deux rôles de place violerait l'index unique en cours de route.
@@ -239,7 +255,8 @@ fn seed_script(conn: &mut PgConnection, script: &ScriptData) -> anyhow::Result<u
             roles::first_night_order.eq(None::<i32>),
             roles::other_night_order.eq(None::<i32>),
         ))
-        .execute(conn)?;
+        .execute(conn)
+        .await?;
 
     let new_roles: Vec<NewRole> = script
         .roles
@@ -266,7 +283,8 @@ fn seed_script(conn: &mut PgConnection, script: &ScriptData) -> anyhow::Result<u
             roles::other_night_reminder.eq(excluded(roles::other_night_reminder)),
         ))
         .execute(conn)
-        .with_context(|| format!("écriture des rôles du script {}", script.id))
+        .await
+        .map_err(|err| format!("écriture des rôles du script {} : {err}", script.id).into())
 }
 
 // ---------------------------------------------------------------------------
@@ -285,12 +303,14 @@ pub fn dev_user_pseudos() -> Vec<String> {
 
 /// Crée les comptes de test qui n'existent pas encore (les autres sont laissés tels quels).
 /// Retourne le nombre de comptes créés.
-pub fn seed_dev_users(conn: &mut PgConnection) -> anyhow::Result<usize> {
+pub async fn seed_dev_users(conn: &mut AsyncPgConnection) -> Result<usize, SeedError> {
     use crate::db::schema::users;
     use crate::db::user::model::NewUser;
 
-    // Coût bcrypt minimal : ces comptes ne servent qu'en local
-    let hash = bcrypt::hash(DEV_USERS_PASSWORD, 4).context("hachage du mot de passe")?;
+    // Un seul hachage pour tous les comptes (coût bcrypt réduit en debug, cf. common::password)
+    let hash = hash_password(DEV_USERS_PASSWORD)
+        .await
+        .map_err(|err| format!("hachage du mot de passe : {err}"))?;
     let new_users: Vec<NewUser> = dev_user_pseudos()
         .into_iter()
         .map(|pseudo| NewUser {
@@ -305,7 +325,8 @@ pub fn seed_dev_users(conn: &mut PgConnection) -> anyhow::Result<usize> {
         .on_conflict(users::pseudo)
         .do_nothing()
         .execute(conn)
-        .context("création des comptes de test")
+        .await
+        .map_err(|err| format!("création des comptes de test : {err}").into())
 }
 
 // ---------------------------------------------------------------------------

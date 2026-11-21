@@ -3,7 +3,7 @@ use diesel::{ExpressionMethods, QueryDsl, SelectableHelper};
 use diesel_async::{AsyncPgConnection, RunQueryDsl};
 use uuid::Uuid;
 
-use crate::core::errors::ApiError;
+use crate::common::error::ApiError;
 use crate::db::game_event::model::{GameEvent, NewGameEvent};
 use crate::db::schema::game_events::dsl;
 

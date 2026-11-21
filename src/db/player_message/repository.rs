@@ -2,7 +2,7 @@ use diesel::{ExpressionMethods, QueryDsl, SelectableHelper};
 use diesel_async::{AsyncPgConnection, RunQueryDsl};
 use uuid::Uuid;
 
-use crate::core::errors::ApiError;
+use crate::common::error::ApiError;
 use crate::db::player_message::model::{NewPlayerMessage, PlayerMessage};
 use crate::db::schema::player_messages::dsl;
 

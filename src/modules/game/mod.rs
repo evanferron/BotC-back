@@ -1,55 +1,35 @@
-use axum::middleware::from_fn_with_state;
-use axum::{
-    Router,
-    routing::{delete, get, post},
-};
+//! Parties : création, lobby, lancement et distribution des rôles.
+//! La nuit (`night`) est un sous-module : elle partage l'accès à la partie et le journal.
 
-use crate::core::middlewares::auth::require_auth;
-use crate::core::middlewares::rate_limit::rate_limit_by_user;
-use crate::infra::state::AppState;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
+
+use crate::common::state::AppState;
 
 pub mod composition;
 pub mod dto;
 pub mod handler;
+pub mod night;
 pub mod params;
 pub mod service;
 
-pub fn routes(state: AppState) -> Router {
-    let mut router = Router::new()
-        .route("/games", get(handler::get_all).post(handler::create))
-        // Route statique : prioritaire sur `/games/{id}`
-        .route("/games/join", post(handler::join))
-        .route(
-            "/games/{id}",
-            get(handler::get_by_id)
-                .put(handler::update)
-                .delete(handler::delete),
-        )
-        .route("/games/{id}/players", get(handler::get_players))
-        .route(
-            "/games/{id}/players/{player_id}",
-            delete(handler::kick_player),
-        )
-        .route("/games/{id}/leave", post(handler::leave))
-        .route("/games/{id}/start", post(handler::start))
-        .route("/games/{id}/cards", get(handler::get_cards))
-        .route(
-            "/games/{id}/cards/{position}/pick",
-            post(handler::pick_card),
-        );
-
-    // Outils pour tester une partie seul : la route n'existe pas en production
-    if !state
-        .config
-        .server
-        .environment
-        .eq_ignore_ascii_case("production")
-    {
-        router = router.route("/games/{id}/dev/fill", post(handler::dev_fill));
-    }
-
-    router
-        .route_layer(from_fn_with_state(state.clone(), rate_limit_by_user))
-        .route_layer(from_fn_with_state(state.clone(), require_auth))
-        .with_state(state)
+/// Routes des parties (authentifiées via l'extracteur `AuthUser`), plus celles de la nuit.
+/// Le chemin et la méthode de chaque route sont ceux déclarés dans `#[utoipa::path]`.
+pub fn routes() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(handler::get_all, handler::create)) // /games
+        .routes(routes!(handler::join)) // /games/join
+        .routes(routes!(
+            handler::get_by_id,
+            handler::update,
+            handler::delete
+        )) // /games/{id}
+        .routes(routes!(handler::get_players)) // /games/{id}/players
+        .routes(routes!(handler::kick_player)) // /games/{id}/players/{player_id}
+        .routes(routes!(handler::leave)) // /games/{id}/leave
+        .routes(routes!(handler::start)) // /games/{id}/start
+        .routes(routes!(handler::get_cards)) // /games/{id}/cards
+        .routes(routes!(handler::pick_card)) // /games/{id}/cards/{position}/pick
+        .routes(routes!(handler::dev_fill)) // /games/{id}/dev/fill (refusée en production)
+        .merge(night::routes())
 }

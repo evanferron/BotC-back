@@ -1,6 +1,5 @@
-use chrono::NaiveDateTime;
+use chrono::{DateTime, Utc};
 use diesel::prelude::*;
-use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::db::game::model::Game;
@@ -8,9 +7,7 @@ use crate::db::night_action::model::ActionStatus;
 
 /// Modèle Diesel représentant une ligne de la table `day_actions` :
 /// capacité utilisée de jour (ex. le Tueur), déclenchée par le joueur et validée par le conteur.
-#[derive(
-    Debug, Clone, Serialize, Deserialize, Queryable, Selectable, Identifiable, Associations,
-)]
+#[derive(Debug, Clone, Queryable, Selectable, Identifiable, Associations)]
 #[diesel(table_name = crate::db::schema::day_actions)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
 #[diesel(belongs_to(Game))]
@@ -25,8 +22,8 @@ pub struct DayAction {
     pub status: ActionStatus,
     pub target_id: Option<Uuid>,
     pub storyteller_note: Option<String>,
-    pub created_at: NaiveDateTime,
-    pub resolved_at: Option<NaiveDateTime>,
+    pub created_at: DateTime<Utc>,
+    pub resolved_at: Option<DateTime<Utc>>,
 }
 
 /// Modèle pour les insertions (INSERT INTO). `status` vaut `RECEIVED` par défaut en DB.
@@ -50,5 +47,5 @@ pub struct DayActionChangeset {
     pub status: Option<ActionStatus>,
     pub target_id: Option<Option<Uuid>>,
     pub storyteller_note: Option<Option<String>>,
-    pub resolved_at: Option<Option<NaiveDateTime>>,
+    pub resolved_at: Option<Option<DateTime<Utc>>>,
 }

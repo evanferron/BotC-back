@@ -4,8 +4,9 @@ use diesel::{
 use diesel_async::{AsyncPgConnection, RunQueryDsl};
 use uuid::Uuid;
 
-use crate::core::errors::ApiError;
+use crate::common::error::ApiError;
 use crate::db::game::model::{Game, GameChangeset, NewGame};
+use crate::db::repository::prelude::*;
 use crate::db::schema::game_players;
 use crate::db::schema::games::dsl;
 
@@ -18,7 +19,7 @@ pub struct GameRepository;
 crate::impl_base_repository!(GameRepository, Game, crate::db::schema::games, Uuid);
 crate::impl_exists!(GameRepository, crate::db::schema::games, Uuid);
 crate::impl_count!(GameRepository, crate::db::schema::games);
-crate::impl_find_paginated!(GameRepository, Game, crate::db::schema::games, created_at);
+crate::impl_paginate!(GameRepository, Game, crate::db::schema::games, created_at);
 
 // ---------------------------------------------------------------------------
 // Méthodes spécifiques à Game
@@ -37,28 +38,23 @@ impl GameRepository {
             .map_err(ApiError::from)
     }
 
-    /// Parties dont le compte est membre : conteur ou joueur.
-    pub async fn find_paginated_by_user(
+    /// Parties dont le compte est membre (conteur ou joueur), les plus récentes d'abord.
+    pub async fn find_paginated_by_member(
         conn: &mut AsyncPgConnection,
         user_id: Uuid,
-        params: crate::core::repository::PaginationParams,
-    ) -> Result<Vec<Game>, ApiError> {
-        let joined_games = game_players::table
-            .filter(game_players::user_id.eq(user_id))
-            .select(game_players::game_id);
-
-        dsl::games
-            .filter(
+        params: PaginationParams,
+    ) -> Result<PaginatedResponse<Game>, ApiError> {
+        Self::find_paginated_by(conn, params, || {
+            let joined_games = game_players::table
+                .filter(game_players::user_id.eq(user_id))
+                .select(game_players::game_id);
+            Box::new(
                 dsl::storyteller_id
                     .eq(user_id)
                     .or(dsl::id.eq_any(joined_games)),
             )
-            .order(dsl::created_at.desc())
-            .limit(params.per_page)
-            .offset(params.offset())
-            .load::<Game>(conn)
-            .await
-            .map_err(ApiError::from)
+        })
+        .await
     }
 
     /// Partie par son code, verrouillée (`SELECT ... FOR UPDATE`) jusqu'à la fin de la transaction :

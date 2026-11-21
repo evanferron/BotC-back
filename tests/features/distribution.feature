@@ -21,18 +21,24 @@ Feature: Lancement et distribution
         Given "Alice", "Bruno" rejoignent la partie
         When "Conteur" lance la partie
         Then le statut de la réponse est 409
+        And la réponse contient:
+            | code | TABLE_INCOMPLETE |
         And la partie est en "Lobby"
 
     Scenario: Un joueur ne peut pas lancer la partie
         Given "Alice", "Bruno", "Chloe", "David", "Emilie" rejoignent la partie
         When "Alice" lance la partie
         Then le statut de la réponse est 403
+        And la réponse contient:
+            | code | FORBIDDEN |
 
     Scenario: Une partie lancée ne peut pas être relancée
         Given "Alice", "Bruno", "Chloe", "David", "Emilie" rejoignent la partie
         And "Conteur" a lancé la partie
         When "Conteur" lance la partie
         Then le statut de la réponse est 409
+        And la réponse contient:
+            | code | GAME_ALREADY_STARTED |
 
 
     # ============================================================================
@@ -71,6 +77,8 @@ Feature: Lancement et distribution
         And "Conteur" a lancé la partie
         When un joueur qui n'a pas la main choisit une carte libre
         Then le statut de la réponse est 403
+        And la réponse contient:
+            | code | NOT_YOUR_TURN |
 
     Scenario: Une carte déjà prise est refusée
         Given "Alice", "Bruno", "Chloe", "David", "Emilie" rejoignent la partie
@@ -78,6 +86,8 @@ Feature: Lancement et distribution
         And le joueur dont c'est le tour choisit une carte libre
         When le joueur dont c'est le tour choisit une carte déjà prise
         Then le statut de la réponse est 409
+        And la réponse contient:
+            | code | CARD_NOT_AVAILABLE |
 
     Scenario: Le conteur choisit à la place du joueur dont c'est le tour
         Given "Alice", "Bruno", "Chloe", "David", "Emilie" rejoignent la partie
@@ -110,3 +120,5 @@ Feature: Lancement et distribution
         Given "Alice" rejoint la partie
         When "Alice" remplit la table avec les comptes de test
         Then le statut de la réponse est 403
+        And la réponse contient:
+            | code | FORBIDDEN |

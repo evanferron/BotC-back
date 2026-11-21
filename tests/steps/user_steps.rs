@@ -1,344 +1,82 @@
-use std::collections::HashMap;
+//! Steps de `user.feature` (et suppression de compte, utilisée aussi par `post.feature`).
 
-use axum::{
-    Router,
-    body::Body,
-    http::{Request, header},
-};
-use cucumber::{World, gherkin::Step, given, then, when};
-use tower::ServiceExt;
+use axum::http::Method;
+use cucumber::gherkin::Step;
+use cucumber::{then, when};
 
-use crate::common::{get_test_app, reset_db, seed_user_and_login};
-
-// ---------------------------------------------------------------------------
-// World
-// ---------------------------------------------------------------------------
-
-#[derive(Debug, World)]
-#[world(init = Self::new)]
-pub struct UsersWorld {
-    app: Router,
-    /// Tokens indexés par pseudo
-    tokens: HashMap<String, String>,
-    /// Pseudo de l'utilisateur actif
-    current_user: Option<String>,
-    /// Dernier code HTTP reçu
-    status: u16,
-    /// Dernier body JSON reçu
-    body: serde_json::Value,
-}
-
-impl UsersWorld {
-    async fn new() -> Self {
-        let app = get_test_app().await.clone();
-        Self {
-            app,
-            tokens: HashMap::new(),
-            current_user: None,
-            status: 0,
-            body: serde_json::Value::Null,
-        }
-    }
-
-    // -----------------------------------------------------------------------
-    // Helpers internes
-    // -----------------------------------------------------------------------
-
-    fn current_token(&self) -> String {
-        let pseudo = self
-            .current_user
-            .as_deref()
-            .expect("Aucun utilisateur courant — appelle d'abord un step Given de login");
-        self.tokens
-            .get(pseudo)
-            .cloned()
-            .unwrap_or_else(|| panic!("Token introuvable pour {pseudo}"))
-    }
-
-    fn token_for(&self, pseudo: &str) -> String {
-        self.tokens
-            .get(pseudo)
-            .cloned()
-            .unwrap_or_else(|| panic!("Token introuvable pour {pseudo}"))
-    }
-
-    async fn send(&mut self, req: Request<Body>) {
-        let response = self.app.clone().oneshot(req).await.unwrap();
-        self.status = response.status().as_u16();
-        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
-            .await
-            .unwrap();
-        self.body = if bytes.is_empty() {
-            serde_json::Value::Null
-        } else {
-            serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null)
-        };
-    }
-
-    /// Récupère l'id d'un utilisateur par son pseudo via GET /api/users.
-    async fn fetch_user_id(&self, pseudo: &str, token: &str) -> String {
-        let response = self
-            .app
-            .clone()
-            .oneshot(
-                Request::builder()
-                    .method("GET")
-                    .uri("/api/users")
-                    .header(header::AUTHORIZATION, format!("Bearer {token}"))
-                    .body(Body::empty())
-                    .unwrap(),
-            )
-            .await
-            .unwrap();
-
-        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
-            .await
-            .unwrap();
-        let users: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
-
-        users
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|u| u["pseudo"] == pseudo)
-            .unwrap_or_else(|| panic!("Utilisateur {pseudo} introuvable dans la liste"))["id"]
-            .as_str()
-            .unwrap()
-            .to_string()
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Conversion table Gherkin → HashMap
-// ---------------------------------------------------------------------------
-
-fn table_to_map(step: &Step) -> HashMap<String, String> {
-    step.table()
-        .expect("L'étape doit avoir une table de données")
-        .rows
-        .iter()
-        .map(|row| (row[0].trim().to_string(), row[1].trim().to_string()))
-        .collect()
-}
-
-// ---------------------------------------------------------------------------
-// Background
-// ---------------------------------------------------------------------------
-
-#[given("la base de données est réinitialisée")]
-async fn reset_database(_world: &mut UsersWorld) {
-    reset_db();
-}
-
-// ---------------------------------------------------------------------------
-// Given — authentification
-// ---------------------------------------------------------------------------
-
-#[given(expr = "je suis connecté en tant que {string} avec le mot de passe {string}")]
-#[when(expr = "je suis connecté en tant que {string} avec le mot de passe {string}")]
-async fn given_logged_in_as(world: &mut UsersWorld, pseudo: String, password: String) {
-    // Inscription (idempotent — ignorée si l'utilisateur existe déjà)
-    let reg_payload = serde_json::json!({
-        "pseudo":      pseudo,
-        "password":   password,
-    });
-    let _ = world
-        .app
-        .clone()
-        .oneshot(
-            Request::builder()
-                .method("POST")
-                .uri("/api/auth/register")
-                .header(header::CONTENT_TYPE, "application/json")
-                .body(Body::from(reg_payload.to_string()))
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-
-    let token = seed_user_and_login(&world.app, &pseudo, &password).await;
-    world.tokens.insert(pseudo.clone(), token);
-    world.current_user = Some(pseudo);
-}
-
-// ---------------------------------------------------------------------------
-// When — GET /api/users
-// ---------------------------------------------------------------------------
+use super::world::{ApiWorld, table_json};
 
 #[when("je liste les utilisateurs")]
-async fn when_list_users(world: &mut UsersWorld) {
-    let token = world.current_token();
-    let req = Request::builder()
-        .method("GET")
-        .uri("/api/users")
-        .header(header::AUTHORIZATION, format!("Bearer {token}"))
-        .body(Body::empty())
-        .unwrap();
-    world.send(req).await;
+async fn list_users(world: &mut ApiWorld) {
+    world.send_as_current(Method::GET, "/api/users", None).await;
 }
 
 #[when("je liste les utilisateurs sans token")]
-async fn when_list_users_no_token(world: &mut UsersWorld) {
-    let req = Request::builder()
-        .method("GET")
-        .uri("/api/users")
-        .body(Body::empty())
-        .unwrap();
-    world.send(req).await;
+async fn list_users_without_token(world: &mut ApiWorld) {
+    world.send(Method::GET, "/api/users", None, None).await;
 }
 
-// ---------------------------------------------------------------------------
-// When — GET /api/users/:id
-// ---------------------------------------------------------------------------
-
 #[when("je récupère mon profil par son id")]
-async fn when_get_own_profile(world: &mut UsersWorld) {
-    let pseudo = world
-        .current_user
-        .clone()
-        .expect("Aucun utilisateur courant");
-    let token = world.current_token();
-    let user_id = world.fetch_user_id(&pseudo, &token).await;
-
-    let req = Request::builder()
-        .method("GET")
-        .uri(format!("/api/users/{user_id}"))
-        .header(header::AUTHORIZATION, format!("Bearer {token}"))
-        .body(Body::empty())
-        .unwrap();
-    world.send(req).await;
+async fn get_own_profile(world: &mut ApiWorld) {
+    let id = world.user_id_of(&world.current_user()).await;
+    world
+        .send_as_current(Method::GET, &format!("/api/users/{id}"), None)
+        .await;
 }
 
 #[when(expr = "je récupère l'utilisateur avec l'id {string}")]
-async fn when_get_user_by_explicit_id(world: &mut UsersWorld, user_id: String) {
-    let token = world.current_token();
-    let req = Request::builder()
-        .method("GET")
-        .uri(format!("/api/users/{user_id}"))
-        .header(header::AUTHORIZATION, format!("Bearer {token}"))
-        .body(Body::empty())
-        .unwrap();
-    world.send(req).await;
+async fn get_user_by_id(world: &mut ApiWorld, id: String) {
+    world
+        .send_as_current(Method::GET, &format!("/api/users/{id}"), None)
+        .await;
 }
-
-// ---------------------------------------------------------------------------
-// When — PUT /api/users/:id
-// ---------------------------------------------------------------------------
 
 #[when(expr = "je modifie mon profil avec:")]
-async fn when_update_own_profile(world: &mut UsersWorld, step: &Step) {
-    let pseudo = world
-        .current_user
-        .clone()
-        .expect("Aucun utilisateur courant");
-    let token = world.current_token();
-    let user_id = world.fetch_user_id(&pseudo, &token).await;
-
-    let data = table_to_map(step);
-    let payload = serde_json::to_value(&data).unwrap();
-
-    let req = Request::builder()
-        .method("PUT")
-        .uri(format!("/api/users/{user_id}"))
-        .header(header::AUTHORIZATION, format!("Bearer {token}"))
-        .header(header::CONTENT_TYPE, "application/json")
-        .body(Body::from(payload.to_string()))
-        .unwrap();
-    world.send(req).await;
+async fn update_own_profile(world: &mut ApiWorld, step: &Step) {
+    let id = world.user_id_of(&world.current_user()).await;
+    world
+        .send_as_current(
+            Method::PUT,
+            &format!("/api/users/{id}"),
+            Some(table_json(step)),
+        )
+        .await;
 }
 
+/// L'utilisateur courant tente de modifier le profil d'un autre.
 #[when(expr = "je modifie le profil de {string} avec:")]
-async fn when_update_other_profile(world: &mut UsersWorld, target_pseudo: String, step: &Step) {
-    // Le token actif est celui de l'attaquant (current_user)
-    let attacker_token = world.current_token();
-    // On utilise le token de la cible pour récupérer son id
-    let target_token = world.token_for(&target_pseudo);
-    let target_id = world.fetch_user_id(&target_pseudo, &target_token).await;
-
-    let data = table_to_map(step);
-    let payload = serde_json::to_value(&data).unwrap();
-
-    let req = Request::builder()
-        .method("PUT")
-        .uri(format!("/api/users/{target_id}"))
-        .header(header::AUTHORIZATION, format!("Bearer {attacker_token}"))
-        .header(header::CONTENT_TYPE, "application/json")
-        .body(Body::from(payload.to_string()))
-        .unwrap();
-    world.send(req).await;
+async fn update_other_profile(world: &mut ApiWorld, pseudo: String, step: &Step) {
+    let id = world.user_id_of(&pseudo).await;
+    world
+        .send_as_current(
+            Method::PUT,
+            &format!("/api/users/{id}"),
+            Some(table_json(step)),
+        )
+        .await;
 }
-
-// ---------------------------------------------------------------------------
-// When — DELETE /api/users/:id
-// ---------------------------------------------------------------------------
 
 #[when("je supprime mon compte")]
-async fn when_delete_own_account(world: &mut UsersWorld) {
-    let pseudo = world
-        .current_user
-        .clone()
-        .expect("Aucun utilisateur courant");
-    let token = world.current_token();
-    let user_id = world.fetch_user_id(&pseudo, &token).await;
-
-    let req = Request::builder()
-        .method("DELETE")
-        .uri(format!("/api/users/{user_id}"))
-        .header(header::AUTHORIZATION, format!("Bearer {token}"))
-        .body(Body::empty())
-        .unwrap();
-    world.send(req).await;
+async fn delete_own_account(world: &mut ApiWorld) {
+    let id = world.user_id_of(&world.current_user()).await;
+    world
+        .send_as_current(Method::DELETE, &format!("/api/users/{id}"), None)
+        .await;
 }
 
+/// L'utilisateur courant tente de supprimer le compte d'un autre.
 #[when(expr = "je supprime le compte de {string}")]
-async fn when_delete_other_account(world: &mut UsersWorld, target_pseudo: String) {
-    let attacker_token = world.current_token();
-    let target_token = world.token_for(&target_pseudo);
-    let target_id = world.fetch_user_id(&target_pseudo, &target_token).await;
-
-    let req = Request::builder()
-        .method("DELETE")
-        .uri(format!("/api/users/{target_id}"))
-        .header(header::AUTHORIZATION, format!("Bearer {attacker_token}"))
-        .body(Body::empty())
-        .unwrap();
-    world.send(req).await;
-}
-
-// ---------------------------------------------------------------------------
-// Then — assertions
-// ---------------------------------------------------------------------------
-
-#[then(expr = "le statut de la réponse est {int}")]
-async fn then_status_is(world: &mut UsersWorld, expected: u16) {
-    assert_eq!(
-        world.status, expected,
-        "Statut HTTP attendu : {expected}, obtenu : {}",
-        world.status
-    );
-}
-
-#[then(expr = "la réponse contient:")]
-async fn then_response_contains(world: &mut UsersWorld, step: &Step) {
-    for (key, expected_value) in table_to_map(step) {
-        let actual = world.body[&key].as_str().unwrap_or("");
-        assert_eq!(
-            actual, expected_value,
-            "body[\"{key}\"] attendu : \"{expected_value}\", obtenu : \"{actual}\""
-        );
-    }
+async fn delete_other_account(world: &mut ApiWorld, pseudo: String) {
+    let id = world.user_id_of(&pseudo).await;
+    world
+        .send_as_current(Method::DELETE, &format!("/api/users/{id}"), None)
+        .await;
 }
 
 #[then(expr = "la réponse est une liste de {int} utilisateur")]
-async fn then_list_has_n_users(world: &mut UsersWorld, expected: usize) {
-    let arr = world
-        .body
+async fn users_count(world: &mut ApiWorld, expected: usize) {
+    let users = world.body["data"]
         .as_array()
-        .expect("La réponse devrait être un tableau JSON");
-    assert_eq!(
-        arr.len(),
-        expected,
-        "Nombre d'utilisateurs attendu : {expected}, obtenu : {}",
-        arr.len()
-    );
+        .unwrap_or_else(|| panic!("réponse paginée attendue : {}", world.body));
+    assert_eq!(users.len(), expected, "{}", world.body);
 }

@@ -1,4 +1,4 @@
-use chrono::NaiveDateTime;
+use chrono::{DateTime, Utc};
 use diesel::prelude::*;
 use diesel_derive_enum::DbEnum;
 use serde::{Deserialize, Serialize};
@@ -11,9 +11,7 @@ use crate::db::role::model::ActionKind;
 /// Modèle Diesel représentant une ligne de la table `night_actions` : une étape de nuit.
 /// Les étapes sont générées à l'entrée de chaque nuit à partir de l'ordre de nuit des rôles en jeu.
 /// `actor_id`, `target_id` et `second_target_id` référencent `game_players`.
-#[derive(
-    Debug, Clone, Serialize, Deserialize, Queryable, Selectable, Identifiable, Associations,
-)]
+#[derive(Debug, Clone, Queryable, Selectable, Identifiable, Associations)]
 #[diesel(table_name = crate::db::schema::night_actions)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
 #[diesel(belongs_to(Game))]
@@ -35,8 +33,8 @@ pub struct NightAction {
     pub second_target_id: Option<Uuid>,
     pub target_role_id: Option<String>,
     pub storyteller_note: Option<String>,
-    pub created_at: NaiveDateTime,
-    pub resolved_at: Option<NaiveDateTime>,
+    pub created_at: DateTime<Utc>,
+    pub resolved_at: Option<DateTime<Utc>>,
 }
 
 /// Modèle pour les insertions (INSERT INTO). `status` vaut `PENDING` par défaut en DB.
@@ -65,7 +63,7 @@ pub struct NightActionChangeset {
     pub second_target_id: Option<Option<Uuid>>,
     pub target_role_id: Option<Option<String>>,
     pub storyteller_note: Option<Option<String>>,
-    pub resolved_at: Option<Option<NaiveDateTime>>,
+    pub resolved_at: Option<Option<DateTime<Utc>>>,
 }
 
 /// Statut d'une action de nuit ou de jour (enum PostgreSQL `action_status`, partagé avec `day_actions`).

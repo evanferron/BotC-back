@@ -2,13 +2,16 @@ use diesel::{ExpressionMethods, OptionalExtension, QueryDsl, SelectableHelper};
 use diesel_async::{AsyncPgConnection, RunQueryDsl};
 use uuid::Uuid;
 
-use crate::core::errors::ApiError;
+use crate::common::error::ApiError;
 use crate::db::schema::users::dsl;
 use crate::db::user::model::{NewUser, User, UserChangeset};
 
 pub struct UserRepository;
 
-crate::impl_base_repository!(UserRepository, User, crate::db::schema::users, Uuid);
+crate::impl_find_by_id!(UserRepository, User, crate::db::schema::users, Uuid);
+crate::impl_delete!(UserRepository, crate::db::schema::users, Uuid);
+crate::impl_exists!(UserRepository, crate::db::schema::users, Uuid);
+crate::impl_paginate!(UserRepository, User, crate::db::schema::users, created_at);
 
 impl UserRepository {
     pub async fn find_by_pseudo(

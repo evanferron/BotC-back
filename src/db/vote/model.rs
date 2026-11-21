@@ -1,15 +1,12 @@
-use chrono::NaiveDateTime;
+use chrono::{DateTime, Utc};
 use diesel::prelude::*;
-use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::db::nomination::model::Nomination;
 
 /// Modèle Diesel représentant une ligne de la table `votes`.
 /// `voter_id` référence `game_players`. Un seul vote par joueur et par nomination.
-#[derive(
-    Debug, Clone, Serialize, Deserialize, Queryable, Selectable, Identifiable, Associations,
-)]
+#[derive(Debug, Clone, Queryable, Selectable, Identifiable, Associations)]
 #[diesel(table_name = crate::db::schema::votes)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
 #[diesel(belongs_to(Nomination))]
@@ -21,8 +18,8 @@ pub struct Vote {
     pub is_yes: bool,
     /// Vote d'un joueur mort qui consomme son vote fantôme.
     pub used_ghost_vote: bool,
-    pub created_at: NaiveDateTime,
-    pub updated_at: NaiveDateTime,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
 }
 
 /// Modèle pour les insertions (INSERT INTO).

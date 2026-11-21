@@ -2,79 +2,73 @@
 name = "app"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.89"
+default-run="server"
 
+# Les exemples de la doc (`rust,ignore`) illustrent l'usage et ne sont pas exécutables :
+# pas de doctests, `cargo test` ne les liste plus comme « ignored ».
 [lib]
-name = "app"
-path = "src/lib.rs"
+doctest = false
 
 [[bin]]
 name = "server"
 path = "src/main.rs"
 
-[[bin]]
-name = "generate"
-path = "src/bin/generate.rs"
-
+# Seeder des données de référence et des comptes de test (voir src/bin/seed.rs)
 [[bin]]
 name = "seed"
 path = "src/bin/seed.rs"
 
 [profile.release]
-opt-level = 3
 lto = true        # Link Time Optimization — binaire plus rapide
 codegen-units = 1 # Meilleure optimisation, build plus lent
 strip = true      # Supprime les symboles de debug — binaire plus petit
 
 [dependencies]
 # API
-axum = { version = "0.8.9" }
+axum = "0.8.9"
 axum-extra = { version = "0.12.6", features = ["cookie"] }
 tokio = { version = "1.54.1", features = ["full"] }
 dotenvy = "0.15.7"
 utoipa = { version = "6.0.0", features = ["axum_extras", "uuid", "chrono"] }
-utoipa-swagger-ui = { version = "10.0.2", features = ["axum"] }
+utoipa-swagger-ui = { version = "10.0.2", features = ["axum", "vendored"] } # Swagger UI embarqué : aucun téléchargement au build
+utoipa-axum = "0.3.0"
 
-# Pour CORS et Logs
+# Middlewares (CORS, logs, limites, compression)
 tower = { version = "0.5.3", features = ["timeout"] }
 tower-http = { version = "0.7.1", features = [
     "cors",
     "trace",
-    "limit",
-    "compression-full",
+    "catch-panic",
+    "compression-gzip",
 ] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
 
-
 # Database
-diesel = { version = "2.3.14", features = ["postgres", "uuid", "chrono", "serde_json"] }
-diesel-async = { version = "0.9.2", features = ["postgres", "bb8"] }
-diesel_migrations = { version = "2.3.2", features = ["postgres"] }
-
+# `postgres_backend` (et non `postgres`) : pas de libpq, tout passe par diesel-async
+diesel = { version = "2.4.0", features = ["postgres_backend", "uuid", "chrono", "serde_json"] } # serde_json : colonnes JSONB
+# Enums Postgres (`DbEnum`) ; la feature `postgres` ne lie pas libpq
+diesel-derive-enum = { version = "2.1.0", features = ["postgres"] }
+diesel-async = { version = "0.10.0", features = ["postgres", "bb8", "migrations"] }
+diesel_migrations = "2.4.0"
 
 # Utils
 serde = { version = "1.0.229", features = ["derive"] }
-thiserror = "2.0.21"
 serde_json = "1.0.154"
-anyhow = "1.0.104"
-jsonwebtoken = { version = "11.1.0", features = ["rust_crypto"] }
 chrono = { version = "0.4.45", features = ["serde"] }
-uuid = { version = "1.29.2", features = ["v4", "serde"] }
-bcrypt = "0.19.3"
+uuid = { version = "1.29.3", features = ["v4", "serde"] }
 validator = { version = "0.21.0", features = ["derive"] }
-time = "0.3.55"
-governor = "0.10.4"
-dashmap = "6.2.1"
-async-trait = "0.1.92"
-diesel-derive-enum = { version = "2.1.0", features = ["postgres"] }
-rand = "0.10.3"
+time = "0.3.55" # type Duration de l'API cookie (axum-extra)
+rand = "0.10.3" # tirage des compositions, mélange des cartes, ordre de pioche
 
+# Auth & sécurité
+jsonwebtoken = { version = "12.0.0", features = ["rust_crypto"] }
+bcrypt = "0.19.3"
+governor = "0.10.4"
 
 [dev-dependencies]
-cucumber = "^0.23.0"
-tokio = { version = "1.54.1", features = ["full"] }
-tokio-test = "0.4.6"
-reqwest = { version = "0.13.5", features = ["json"] }
+cucumber = "0.23.0"
 
 [[test]]
 name = "cucumber"

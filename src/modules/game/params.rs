@@ -17,18 +17,6 @@ pub struct GamePlayerParams {
     pub player_id: Uuid,
 }
 
-// ---------------------------------------------------------------------------
-// Query params
-// ---------------------------------------------------------------------------
-
-#[derive(Deserialize, Validate)]
-pub struct GameQuery {
-    #[validate(range(min = 1))]
-    pub page: Option<i64>,
-    #[validate(range(min = 1, max = 100))]
-    pub per_page: Option<i64>,
-}
-
 #[derive(Deserialize, Validate)]
 pub struct GameCardParams {
     pub id: Uuid,

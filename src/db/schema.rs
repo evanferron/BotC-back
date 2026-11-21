@@ -60,8 +60,8 @@ diesel::table! {
         status -> ActionStatus,
         target_id -> Nullable<Uuid>,
         storyteller_note -> Nullable<Text>,
-        created_at -> Timestamp,
-        resolved_at -> Nullable<Timestamp>,
+        created_at -> Timestamptz,
+        resolved_at -> Nullable<Timestamptz>,
     }
 }
 
@@ -84,7 +84,7 @@ diesel::table! {
         shown_role_id -> Nullable<Varchar>,
         position -> Nullable<Int4>,
         picked_by -> Nullable<Uuid>,
-        picked_at -> Nullable<Timestamp>,
+        picked_at -> Nullable<Timestamptz>,
     }
 }
 
@@ -104,7 +104,7 @@ diesel::table! {
         actor_user_id -> Nullable<Uuid>,
         payload -> Jsonb,
         is_undone -> Bool,
-        created_at -> Timestamp,
+        created_at -> Timestamptz,
     }
 }
 
@@ -125,7 +125,7 @@ diesel::table! {
         has_ghost_vote -> Bool,
         seat_position -> Nullable<Int4>,
         pick_order -> Nullable<Int4>,
-        joined_at -> Timestamp,
+        joined_at -> Timestamptz,
     }
 }
 
@@ -145,8 +145,8 @@ diesel::table! {
         player_count -> Int4,
         current_round -> Int4,
         winner -> Nullable<Alignment>,
-        created_at -> Timestamp,
-        updated_at -> Timestamp,
+        created_at -> Timestamptz,
+        updated_at -> Timestamptz,
     }
 }
 
@@ -172,8 +172,8 @@ diesel::table! {
         #[max_length = 50]
         target_role_id -> Nullable<Varchar>,
         storyteller_note -> Nullable<Text>,
-        created_at -> Timestamp,
-        resolved_at -> Nullable<Timestamp>,
+        created_at -> Timestamptz,
+        resolved_at -> Nullable<Timestamptz>,
     }
 }
 
@@ -190,8 +190,8 @@ diesel::table! {
         status -> NominationStatus,
         yes_count -> Nullable<Int4>,
         executed -> Nullable<Bool>,
-        created_at -> Timestamp,
-        updated_at -> Timestamp,
+        created_at -> Timestamptz,
+        updated_at -> Timestamptz,
     }
 }
 
@@ -208,8 +208,8 @@ diesel::table! {
         kind -> MessageKind,
         content -> Nullable<Text>,
         payload -> Jsonb,
-        created_at -> Timestamp,
-        read_at -> Nullable<Timestamp>,
+        created_at -> Timestamptz,
+        read_at -> Nullable<Timestamptz>,
     }
 }
 
@@ -267,8 +267,8 @@ diesel::table! {
         pseudo -> Varchar,
         #[max_length = 255]
         password -> Varchar,
-        created_at -> Timestamp,
-        updated_at -> Timestamp,
+        created_at -> Timestamptz,
+        updated_at -> Timestamptz,
     }
 }
 
@@ -279,8 +279,8 @@ diesel::table! {
         voter_id -> Uuid,
         is_yes -> Bool,
         used_ghost_vote -> Bool,
-        created_at -> Timestamp,
-        updated_at -> Timestamp,
+        created_at -> Timestamptz,
+        updated_at -> Timestamptz,
     }
 }
 

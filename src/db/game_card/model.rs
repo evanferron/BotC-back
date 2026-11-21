@@ -1,15 +1,12 @@
-use chrono::NaiveDateTime;
+use chrono::{DateTime, Utc};
 use diesel::prelude::*;
-use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::db::game::model::Game;
 
 /// Modèle Diesel représentant une ligne de la table `game_cards` : une carte de la composition.
 /// Contient le rôle réel : ne jamais l'exposer à un joueur.
-#[derive(
-    Debug, Clone, Serialize, Deserialize, Queryable, Selectable, Identifiable, Associations,
-)]
+#[derive(Debug, Clone, Queryable, Selectable, Identifiable, Associations)]
 #[diesel(table_name = crate::db::schema::game_cards)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
 #[diesel(belongs_to(Game))]
@@ -24,7 +21,7 @@ pub struct GameCard {
     pub position: Option<i32>,
     /// Joueur qui a choisi la carte (`None` tant qu'elle est disponible).
     pub picked_by: Option<Uuid>,
-    pub picked_at: Option<NaiveDateTime>,
+    pub picked_at: Option<DateTime<Utc>>,
 }
 
 /// Modèle pour les insertions (INSERT INTO), à la création ou au changement de composition.
@@ -45,5 +42,5 @@ pub struct GameCardChangeset {
     pub shown_role_id: Option<Option<String>>,
     pub position: Option<Option<i32>>,
     pub picked_by: Option<Option<Uuid>>,
-    pub picked_at: Option<Option<NaiveDateTime>>,
+    pub picked_at: Option<Option<DateTime<Utc>>>,
 }

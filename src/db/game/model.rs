@@ -1,6 +1,6 @@
 use crate::db::role::model::Alignment;
 use crate::db::user::model::User;
-use chrono::NaiveDateTime;
+use chrono::{DateTime, Utc};
 use diesel::prelude::*;
 use diesel_derive_enum::DbEnum;
 use serde::{Deserialize, Serialize};
@@ -8,9 +8,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 /// Modèle Diesel représentant une ligne de la table `games`.
-#[derive(
-    Debug, Clone, Serialize, Deserialize, Queryable, Selectable, Identifiable, Associations,
-)]
+#[derive(Debug, Clone, Queryable, Selectable, Identifiable, Associations)]
 #[diesel(table_name = crate::db::schema::games)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
 #[diesel(belongs_to(User, foreign_key = storyteller_id))]
@@ -25,8 +23,8 @@ pub struct Game {
     pub current_round: i32,
     /// Camp vainqueur, renseigné à la fin de la partie.
     pub winner: Option<Alignment>,
-    pub created_at: NaiveDateTime,
-    pub updated_at: NaiveDateTime,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
 }
 
 /// Modèle pour les insertions (INSERT INTO).
