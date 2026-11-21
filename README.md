@@ -61,6 +61,7 @@ Tous sous `/api`. La documentation complète (paramètres, corps, réponses) est
 | users | `GET /users` (paginé) · `GET /users/{id}` · `PUT /users/{id}` · `DELETE /users/{id}` | Bearer JWT ; modification et suppression de son propre compte uniquement |
 | games | `GET /games` (paginé, ses parties) · `POST /games` · `POST /games/join` · `GET /games/{id}` · `PUT /games/{id}` · `DELETE /games/{id}` · `GET /games/{id}/players` · `DELETE /games/{id}/players/{player_id}` · `POST /games/{id}/leave` · `POST /games/{id}/start` · `GET /games/{id}/cards` · `POST /games/{id}/cards/{position}/pick` · `POST /games/{id}/dev/fill` (hors production) | Bearer JWT ; réservé aux membres de la partie (404 pour les autres), actions du conteur réservées au conteur |
 | night | `GET /games/{id}/night` · `POST /games/{id}/night/steps` · `POST …/steps/{step_id}/activate` · `…/resolve` · `…/skip` · `POST /games/{id}/night/end` · `POST /games/{id}/night/start` · `GET /games/{id}/night/prompt` · `POST /games/{id}/night/prompt/respond` · `POST /games/{id}/players/{player_id}/messages` · `GET /games/{id}/messages` · `POST /games/{id}/messages/{message_id}/read` · `GET /games/{id}/roles` | Bearer JWT ; étapes réservées au conteur, invites et messages au joueur concerné |
+| scripts | `GET /scripts` · `GET /scripts/{id}` | Bearer JWT ; catalogue public (rôles sans ordre de nuit ni consignes au conteur) |
 
 Un compte = un pseudo unique + un mot de passe (conteur comme joueurs).
 Un joueur ne reçoit jamais le rôle ou le statut caché d'un autre : le serveur filtre.

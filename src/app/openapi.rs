@@ -15,6 +15,7 @@ use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme};
         (name = "users",  description = "Gestion des utilisateurs"),
         (name = "games",  description = "Parties, lobby et distribution des rôles"),
         (name = "night",  description = "Nuit, messages du conteur et rôles du script"),
+        (name = "scripts", description = "Catalogue des scripts et de leurs rôles"),
     ),
     info(
         title = env!("CARGO_PKG_NAME"),
@@ -73,6 +74,7 @@ mod tests {
         assert!(tags.contains(&"users"), "tag 'users' manquant");
         assert!(tags.contains(&"games"), "tag 'games' manquant");
         assert!(tags.contains(&"night"), "tag 'night' manquant");
+        assert!(tags.contains(&"scripts"), "tag 'scripts' manquant");
     }
 
     // ─── Paths ───────────────────────────────────────────────────────────────
@@ -120,6 +122,14 @@ mod tests {
         }
     }
 
+    #[test]
+    fn test_openapi_script_paths_exist() {
+        let doc = build_doc();
+        for path in ["/api/scripts", "/api/scripts/{id}"] {
+            assert!(doc.paths.paths.contains_key(path), "{path} manquant");
+        }
+    }
+
     // ─── Schemas ─────────────────────────────────────────────────────────────
 
     #[test]
@@ -152,6 +162,9 @@ mod tests {
             "NightPromptResponse",
             "MessageResponse",
             "GameStatus",
+            "ScriptResponse",
+            "ScriptDetailResponse",
+            "ScriptRoleResponse",
         ];
 
         for name in &expected {

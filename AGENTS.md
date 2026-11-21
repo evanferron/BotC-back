@@ -22,6 +22,8 @@ questions ouvertes) et `docs/PLAN.md` (plan d'implémentation ; sa section « Mi
   journal (`game_events`).
 - `modules/game` : création, lobby (rejoindre par code, joueurs, quitter, exclure), lancement et distribution des
   cartes. Sous-module `modules/game/night` : moteur de nuit, messages du conteur, rôles du script.
+- `modules/script` : catalogue en lecture seule (`GET /scripts`, `GET /scripts/{id}`), sans lien avec une partie :
+  il ne peut donc pas révéler une composition. Le front s'en sert pour la liste des rôles, hors partie comme en partie.
   Pas encore de jour/vote côté API, ni de temps réel (WebSocket).
 - Scripts et rôles : `data/scripts/*.json`, embarqués (`include_str!`) et synchronisés en base par `src/seed/`
   au démarrage du serveur (`app/server.rs`), par `cargo run --bin seed` et au début des tests.

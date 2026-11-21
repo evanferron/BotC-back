@@ -118,6 +118,9 @@ error_codes! {
     PseudoAlreadyUsed    => (CONFLICT, "Pseudo is already in use"),
     InvalidCurrentPassword => (FORBIDDEN, "Current password is incorrect"),
 
+    // --- Métier : scripts ---------------------------------------------------
+    ScriptNotFound       => (NOT_FOUND, "Script not found"),
+
     // --- Métier : parties ---------------------------------------------------
     GameNotFound         => (NOT_FOUND, "Game not found"),
     RoomCodeNotFound     => (NOT_FOUND, "No game with this room code"),
