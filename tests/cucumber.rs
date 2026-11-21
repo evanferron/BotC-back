@@ -9,7 +9,9 @@ mod common;
 mod steps {
     pub mod auth_steps;
     pub mod common_steps;
+    pub mod day_steps;
     pub mod game_steps;
+    pub mod grimoire_steps;
     pub mod script_steps;
     pub mod user_steps;
     pub mod world;

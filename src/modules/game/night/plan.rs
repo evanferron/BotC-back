@@ -160,6 +160,8 @@ mod tests {
             seat_position: None,
             pick_order: None,
             joined_at: chrono::DateTime::<chrono::Utc>::default(),
+            registered_role_id: None,
+            storyteller_note: None,
         }
     }
 

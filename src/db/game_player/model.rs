@@ -27,6 +27,10 @@ pub struct GamePlayer {
     /// Ordre de passage pour choisir une carte.
     pub pick_order: Option<i32>,
     pub joined_at: DateTime<Utc>,
+    /// Rôle sous lequel le joueur est perçu par les capacités (Espion, Reclus). `None` = rôle réel.
+    pub registered_role_id: Option<String>,
+    /// Note privée du conteur.
+    pub storyteller_note: Option<String>,
 }
 
 /// Modèle pour les insertions (INSERT INTO).
@@ -52,4 +56,6 @@ pub struct GamePlayerChangeset {
     pub has_ghost_vote: Option<bool>,
     pub seat_position: Option<Option<i32>>,
     pub pick_order: Option<Option<i32>>,
+    pub registered_role_id: Option<Option<String>>,
+    pub storyteller_note: Option<Option<String>>,
 }

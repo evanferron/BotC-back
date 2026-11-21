@@ -21,7 +21,6 @@ use crate::modules::game::composition::{draw_composition, shuffled_positions};
 use crate::modules::game::dto::{
     CardResponse, CreateGameRequest, DistributionResponse, GameResponse, JoinGameRequest,
     JoinGameResponse, PickCardRequest, PickCardResponse, PlayerResponse, RoleSummary,
-    UpdateGameRequest,
 };
 
 /// Génère un code de salle de 6 caractères hexadécimaux en majuscules.
@@ -184,36 +183,6 @@ pub async fn create(
     };
     Ok(GameResponse::from(
         GameRepository::create(conn, new_item).await?,
-    ))
-}
-
-pub async fn update(
-    conn: &mut AsyncPgConnection,
-    user_id: Uuid,
-    id: Uuid,
-    payload: UpdateGameRequest,
-) -> Result<GameResponse, ApiError> {
-    let item = GameRepository::find_by_id(conn, id)
-        .await?
-        .ok_or_else(game_not_found)?;
-
-    if item.storyteller_id != user_id {
-        return Err(
-            ApiError::new(ErrorCode::Forbidden).with_detail("You can only update your own games")
-        );
-    }
-
-    // Diesel refuse un UPDATE sans aucun champ à modifier.
-    if payload.status.is_none() {
-        return Ok(GameResponse::from(item));
-    }
-
-    let changeset = GameChangeset {
-        status: payload.status,
-        ..Default::default()
-    };
-    Ok(GameResponse::from(
-        GameRepository::update(conn, id, changeset).await?,
     ))
 }
 

@@ -126,6 +126,9 @@ diesel::table! {
         seat_position -> Nullable<Int4>,
         pick_order -> Nullable<Int4>,
         joined_at -> Timestamptz,
+        #[max_length = 50]
+        registered_role_id -> Nullable<Varchar>,
+        storyteller_note -> Nullable<Text>,
     }
 }
 

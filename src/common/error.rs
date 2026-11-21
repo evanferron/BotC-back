@@ -138,6 +138,16 @@ error_codes! {
     /// L'étape de nuit n'est pas dans un état qui permet l'action (ex. résoudre une étape terminée).
     InvalidStepState     => (CONFLICT, "This night step does not allow this action"),
     MessageNotFound      => (NOT_FOUND, "Message not found"),
+
+    // --- Métier : jour ------------------------------------------------------
+    NominationNotFound   => (NOT_FOUND, "Nomination not found"),
+    /// Nomination refusée : le joueur a déjà nommé ou été nommé aujourd'hui, ou un mort veut nommer.
+    NominationNotAllowed => (CONFLICT, "This nomination is not allowed"),
+    /// La nomination n'est pas dans un état qui permet l'action (ex. voter sur un vote clos).
+    InvalidNominationState => (CONFLICT, "This nomination does not allow this action"),
+    AlreadyVoted         => (CONFLICT, "This player has already voted"),
+    /// Joueur mort sans vote fantôme.
+    CannotVote           => (FORBIDDEN, "This player cannot vote"),
 }
 
 impl fmt::Display for ErrorCode {

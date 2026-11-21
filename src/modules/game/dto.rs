@@ -52,12 +52,6 @@ pub struct CreateGameRequest {
     pub player_count: i32,
 }
 
-#[derive(Deserialize, ToSchema, Validate)]
-#[serde(deny_unknown_fields)]
-pub struct UpdateGameRequest {
-    pub status: Option<GameStatus>,
-}
-
 // ---------------------------------------------------------------------------
 // Lobby
 // ---------------------------------------------------------------------------

@@ -721,27 +721,38 @@ pub async fn start_night(
             return Err(ApiError::new(ErrorCode::WrongPhase)
                 .with_detail("The night can only start during the day"));
         }
-        let game = GameRepository::update(
-            conn,
-            game.id,
-            GameChangeset {
-                status: Some(GameStatus::Night),
-                current_round: Some(game.current_round + 1),
-                ..Default::default()
-            },
-        )
-        .await?;
-        create_night_steps(conn, &game).await?;
-        log_public_event(
-            conn,
-            &game,
-            "night_started",
-            user_id,
-            serde_json::json!({ "round": game.current_round }),
-        )
-        .await
+        enter_night(conn, game, user_id).await.map(|_| ())
     })
     .await
+}
+
+/// Passe la partie à la nuit suivante : nouvelle manche et nouvelles étapes.
+/// À appeler dans la transaction de l'action, partie verrouillée (fin du jour, Vierge…).
+pub(crate) async fn enter_night(
+    conn: &mut AsyncPgConnection,
+    game: Game,
+    user_id: Uuid,
+) -> Result<Game, ApiError> {
+    let game = GameRepository::update(
+        conn,
+        game.id,
+        GameChangeset {
+            status: Some(GameStatus::Night),
+            current_round: Some(game.current_round + 1),
+            ..Default::default()
+        },
+    )
+    .await?;
+    create_night_steps(conn, &game).await?;
+    log_public_event(
+        conn,
+        &game,
+        "night_started",
+        user_id,
+        serde_json::json!({ "round": game.current_round }),
+    )
+    .await?;
+    Ok(game)
 }
 
 // ---------------------------------------------------------------------------

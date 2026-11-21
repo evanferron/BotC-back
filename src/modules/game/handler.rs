@@ -6,7 +6,7 @@ use crate::common::pagination::{PaginatedResponse, PaginationParams, PaginationQ
 use crate::common::state::AppState;
 use crate::modules::game::dto::{
     CreateGameRequest, DistributionResponse, GameResponse, JoinGameRequest, JoinGameResponse,
-    PickCardRequest, PickCardResponse, PlayerResponse, UpdateGameRequest,
+    PickCardRequest, PickCardResponse, PlayerResponse,
 };
 use crate::modules::game::params::{GameCardParams, GameIdParams, GamePlayerParams};
 use crate::modules::game::service;
@@ -75,32 +75,6 @@ pub async fn create(
     let mut conn = state.pool.get().await?;
     let item = service::create(&mut conn, user.id, payload).await?;
     Ok((StatusCode::CREATED, Json(item)))
-}
-
-#[utoipa::path(
-    put, path = "/games/{id}", tag = "games",
-    security(("bearer_auth" = [])),
-    params(("id" = uuid::Uuid, Path, description = "UUID du game")),
-    request_body = UpdateGameRequest,
-    responses(
-        (status = 200, body = GameResponse),
-        (status = 400, body = ErrorResponse),
-        (status = 401, body = ErrorResponse),
-        (status = 422, description = "Données invalides (VALIDATION_FAILED)", body = ErrorResponse),
-        (status = 403, body = ErrorResponse),
-        (status = 404, body = ErrorResponse),
-    )
-)]
-pub async fn update(
-    State(state): State<AppState>,
-    user: AuthUser,
-    ValidatedPath(params): ValidatedPath<GameIdParams>,
-    ValidatedJson(payload): ValidatedJson<UpdateGameRequest>,
-) -> Result<Json<GameResponse>, ApiError> {
-    let mut conn = state.pool.get().await?;
-    Ok(Json(
-        service::update(&mut conn, user.id, params.id, payload).await?,
-    ))
 }
 
 #[utoipa::path(
