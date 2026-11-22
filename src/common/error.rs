@@ -132,6 +132,8 @@ error_codes! {
     WrongPhase           => (CONFLICT, "This action is not possible in the current phase"),
     NotYourTurn          => (FORBIDDEN, "It is not your turn to pick"),
     CardNotAvailable     => (CONFLICT, "This card is not available"),
+    /// Composition injouable (nombre de cartes, rôle hors script ou en double, pas de Démon…).
+    InvalidComposition   => (UNPROCESSABLE_ENTITY, "This composition cannot be played"),
 
     // --- Métier : nuit ------------------------------------------------------
     NightStepNotFound    => (NOT_FOUND, "Night step not found"),

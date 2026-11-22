@@ -25,6 +25,10 @@ questions ouvertes) et `docs/PLAN.md` (plan d'implémentation ; sa section « Mi
   Sous-module `modules/game/day` : conseil, nominations, votes publics et définitifs (clôture automatique quand
   tous ceux qui peuvent voter ont répondu), échafaud (seuil = moitié des vivants arrondie au-dessus, égalité =
   personne), fin du jour (exécution puis nuit). Règles pures dans `day/rules.rs`, testées unitairement.
+  Sous-module `modules/game/composition` : composition choisie par le conteur pendant le lobby (`GET`/`PUT
+  …/composition`, liste vide = tirage au hasard au lancement). Seul l'injouable est refusé (`INVALID_COMPOSITION` :
+  nombre de cartes, rôle hors script ou en double, pas de Démon, rôle affiché de l'Ivrogne invalide) ; une
+  répartition inhabituelle reste le choix du conteur. Règles pures dans `composition/rules.rs`, tirage dans `draw.rs`.
   Sous-module `modules/game/grimoire` : état complet des joueurs pour le conteur et correction
   (`PUT …/players/{player_id}/state`) : vie, vote fantôme, rôle réel, rôle affiché, rôle de façade
   (`registered_role_id`, utilisé par la Vierge), équipe, note ; ordre de la table (`PUT …/seats`, liste complète

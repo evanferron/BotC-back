@@ -17,6 +17,7 @@ use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme};
         (name = "night",  description = "Nuit, messages du conteur et rôles du script"),
         (name = "day",    description = "Jour : conseil, nominations, votes et fin du jour"),
         (name = "grimoire", description = "Grimoire du conteur : état complet des joueurs, corrections et ordre de la table"),
+        (name = "composition", description = "Composition choisie par le conteur pendant le lobby"),
         (name = "end",    description = "Fin de partie et rôles révélés"),
         (name = "scripts", description = "Catalogue des scripts et de leurs rôles"),
     ),
@@ -127,6 +128,7 @@ mod tests {
             "/api/games/{id}/grimoire",
             "/api/games/{id}/players/{player_id}/state",
             "/api/games/{id}/seats",
+            "/api/games/{id}/composition",
             "/api/games/{id}/end",
             "/api/games/{id}/summary",
         ] {

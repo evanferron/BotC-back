@@ -30,6 +30,7 @@ pub fn routes() -> OpenApiRouter<AppState> {
         .routes(routes!(handler::get_cards)) // /games/{id}/cards
         .routes(routes!(handler::pick_card)) // /games/{id}/cards/{position}/pick
         .routes(routes!(handler::dev_fill)) // /games/{id}/dev/fill (refusée en production)
+        .merge(composition::routes())
         .merge(night::routes())
         .merge(day::routes())
         .merge(grimoire::routes())

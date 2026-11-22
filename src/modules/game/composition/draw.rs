@@ -9,9 +9,9 @@ use crate::db::composition_template::model::CompositionTemplate;
 use crate::db::role::model::{CharacterType, Role};
 
 /// Rôle qui ajoute deux Étrangers à la place de deux Habitants.
-const BARON: &str = "baron";
+pub(super) const BARON: &str = "baron";
 /// Rôle qui se croit Habitant : il voit un Habitant qui n'est pas en jeu.
-const DRUNK: &str = "drunk";
+pub(super) const DRUNK: &str = "drunk";
 
 /// Une carte tirée : rôle réel et, s'il diffère, rôle vu par le joueur.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -95,13 +95,16 @@ pub fn shuffled_positions<R: Rng + ?Sized>(count: usize, rng: &mut R) -> Vec<i32
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use crate::db::role::model::{ActionKind, Alignment};
     use rand::SeedableRng;
     use rand::rngs::StdRng;
 
-    fn role(id: &str, character_type: CharacterType) -> Role {
+    pub(in crate::modules::game::composition) fn role(
+        id: &str,
+        character_type: CharacterType,
+    ) -> Role {
         Role {
             id: id.to_string(),
             script_id: Some("trouble_brewing".to_string()),
@@ -123,7 +126,7 @@ mod tests {
     }
 
     /// Les rôles de Trouble Brewing, sans les données de jeu.
-    fn trouble_brewing() -> Vec<Role> {
+    pub(in crate::modules::game::composition) fn trouble_brewing() -> Vec<Role> {
         let townsfolk = [
             "washerwoman",
             "librarian",
