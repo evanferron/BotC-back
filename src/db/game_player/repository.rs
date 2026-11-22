@@ -48,7 +48,8 @@ impl GamePlayerRepository {
             .map_err(ApiError::from)
     }
 
-    /// Joueurs d'une partie avec le pseudo de leur compte, dans l'ordre d'arrivée.
+    /// Joueurs d'une partie avec le pseudo de leur compte, dans l'ordre de la table
+    /// (puis d'arrivée pour ceux qui n'ont pas encore de place).
     pub async fn find_by_game_with_pseudo(
         conn: &mut AsyncPgConnection,
         game_id: Uuid,
@@ -56,7 +57,11 @@ impl GamePlayerRepository {
         dsl::game_players
             .inner_join(users::table)
             .filter(dsl::game_id.eq(game_id))
-            .order((dsl::joined_at.asc(), dsl::id.asc()))
+            .order((
+                dsl::seat_position.asc(), // Postgres : NULL en dernier en ASC
+                dsl::joined_at.asc(),
+                dsl::id.asc(),
+            ))
             .select((GamePlayer::as_select(), users::pseudo))
             .load::<(GamePlayer, String)>(conn)
             .await
@@ -76,14 +81,18 @@ impl GamePlayerRepository {
             .map_err(ApiError::from)
     }
 
-    /// Joueurs d'une partie, dans l'ordre d'arrivée.
+    /// Joueurs d'une partie, dans l'ordre de la table (puis d'arrivée pour ceux sans place).
     pub async fn find_by_game(
         conn: &mut AsyncPgConnection,
         game_id: Uuid,
     ) -> Result<Vec<GamePlayer>, ApiError> {
         dsl::game_players
             .filter(dsl::game_id.eq(game_id))
-            .order((dsl::joined_at.asc(), dsl::id.asc()))
+            .order((
+                dsl::seat_position.asc(), // Postgres : NULL en dernier en ASC
+                dsl::joined_at.asc(),
+                dsl::id.asc(),
+            ))
             .load::<GamePlayer>(conn)
             .await
             .map_err(ApiError::from)

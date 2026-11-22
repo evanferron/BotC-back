@@ -27,7 +27,9 @@ questions ouvertes) et `docs/PLAN.md` (plan d'implémentation ; sa section « Mi
   personne), fin du jour (exécution puis nuit). Règles pures dans `day/rules.rs`, testées unitairement.
   Sous-module `modules/game/grimoire` : état complet des joueurs pour le conteur et correction
   (`PUT …/players/{player_id}/state`) : vie, vote fantôme, rôle réel, rôle affiché, rôle de façade
-  (`registered_role_id`, utilisé par la Vierge), équipe, note. Le changement de phase libre (`PUT /games/{id}`)
+  (`registered_role_id`, utilisé par la Vierge), équipe, note ; ordre de la table (`PUT …/seats`, liste complète
+  des joueurs dans le sens horaire, de la distribution à la fin). Les listes de joueurs suivent toujours cet
+  ordre (`seat_position`, puis arrivée). Le changement de phase libre (`PUT /games/{id}`)
   n'existe plus : chaque transition passe par une action dédiée.
   Sous-module `modules/game/end` : fin déclarée par le conteur (`POST /end`, `winner` + `reason`, rejouable sur
   une partie terminée pour changer le camp) et récapitulatif (`GET /summary`, refusé avant la fin : aucun rôle ne

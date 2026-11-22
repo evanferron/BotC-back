@@ -64,6 +64,15 @@ pub struct UpdatePlayerStateRequest {
     pub note: Option<Option<String>>,
 }
 
+/// Nouvel ordre de la table : tous les joueurs de la partie, chacun une fois, dans le sens des
+/// aiguilles d'une montre. Le premier prend la place 1.
+#[derive(Debug, Deserialize, ToSchema, Validate)]
+#[serde(deny_unknown_fields)]
+pub struct ReorderSeatsRequest {
+    #[validate(length(min = 1, max = 30))]
+    pub player_ids: Vec<Uuid>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

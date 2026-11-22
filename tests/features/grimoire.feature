@@ -106,3 +106,35 @@ Feature: Grimoire et corrections du conteur
         When le conteur enregistre la nomination de "Bruno" par "David"
         Then "David" est vivant
         And la partie est en "Council"
+
+
+    # ============================================================================
+    # Ordre de la table
+    # ============================================================================
+
+    Scenario: Le conteur reproduit l'ordre réel de la table
+        When le conteur place la table dans l'ordre "Emilie", "Chloe", "Alice", "David", "Bruno"
+        Then le statut de la réponse est 200
+        And la table est dans l'ordre "Emilie", "Chloe", "Alice", "David", "Bruno"
+
+    Scenario: Le grimoire suit l'ordre de la table
+        Given le conteur place la table dans l'ordre "Bruno", "Alice", "Emilie", "Chloe", "David"
+        Then le grimoire est dans l'ordre "Bruno", "Alice", "Emilie", "Chloe", "David"
+
+    Scenario: Un joueur ne réordonne pas la table
+        When Alice place la table dans l'ordre "Bruno", "Alice", "Emilie", "Chloe", "David"
+        Then le statut de la réponse est 403
+
+    Scenario: Il manque un joueur
+        When le conteur place la table dans l'ordre "Bruno", "Alice", "Emilie", "Chloe"
+        Then le statut de la réponse est 422
+        And la table est dans l'ordre "Alice", "Bruno", "Chloe", "David", "Emilie"
+
+    Scenario: Un joueur apparaît deux fois
+        When le conteur place la table dans l'ordre "Bruno", "Alice", "Emilie", "Chloe", "Chloe"
+        Then le statut de la réponse est 422
+
+    Scenario: La table est figée une fois la partie terminée
+        Given le conteur termine la partie : victoire "Good"
+        When le conteur place la table dans l'ordre "Bruno", "Alice", "Emilie", "Chloe", "David"
+        Then le statut de la réponse est 409

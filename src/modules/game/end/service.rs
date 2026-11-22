@@ -85,8 +85,7 @@ pub async fn get_summary(
     }
     let roles = load_roles(conn, &game.script_id).await?;
     let summary = |role_id: Option<&str>| role_id.and_then(|r| roles.get(r)).map(RoleSummary::from);
-    let mut players = GamePlayerRepository::find_by_game_with_pseudo(conn, game.id).await?;
-    players.sort_by_key(|(p, _)| p.seat_position.unwrap_or(i32::MAX));
+    let players = GamePlayerRepository::find_by_game_with_pseudo(conn, game.id).await?;
     Ok(SummaryResponse {
         winner: game.winner,
         reason: game.end_reason,

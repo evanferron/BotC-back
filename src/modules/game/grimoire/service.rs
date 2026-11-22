@@ -2,7 +2,7 @@
 //! Le conteur est souverain : une correction n'est soumise à aucune règle du jeu, seulement à la
 //! cohérence des données (rôles du script, joueur de la partie). Chaque correction est journalisée.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use diesel_async::{AsyncConnection, AsyncPgConnection};
 use uuid::Uuid;
@@ -17,7 +17,7 @@ use crate::db::repository::prelude::*;
 use crate::db::role::model::Role;
 use crate::modules::game::dto::RoleSummary;
 use crate::modules::game::grimoire::dto::{
-    GrimoirePlayerResponse, NOTE_MAX_LENGTH, UpdatePlayerStateRequest,
+    GrimoirePlayerResponse, NOTE_MAX_LENGTH, ReorderSeatsRequest, UpdatePlayerStateRequest,
 };
 use crate::modules::game::service::{
     game_not_found, load_roles, log_event, log_public_event, require_storyteller,
@@ -80,8 +80,7 @@ pub async fn get_grimoire(
         .ok_or_else(game_not_found)?;
     require_storyteller(conn, &game, user_id, "read the grimoire").await?;
     let roles = load_roles(conn, &game.script_id).await?;
-    let mut players = GamePlayerRepository::find_by_game_with_pseudo(conn, game.id).await?;
-    players.sort_by_key(|(p, _)| p.seat_position.unwrap_or(i32::MAX));
+    let players = GamePlayerRepository::find_by_game_with_pseudo(conn, game.id).await?;
     Ok(players
         .into_iter()
         .map(|(player, pseudo)| to_response(&roles, player, pseudo))
@@ -160,6 +159,88 @@ pub async fn update_player_state(
         let updated = GamePlayerRepository::update(conn, player.id, changeset).await?;
         log_correction(conn, &game, user_id, &player, &updated).await?;
         Ok(to_response(&roles, updated, pseudo))
+    })
+    .await
+}
+
+/// Phases où les places existent : attribuées au lancement, figées une fois la partie terminée.
+fn is_seated(status: GameStatus) -> bool {
+    status == GameStatus::Distribution || is_correctable(status)
+}
+
+/// Vrai si `player_ids` contient chaque joueur de la partie, exactement une fois.
+fn is_full_permutation(players: &[GamePlayer], player_ids: &[Uuid]) -> bool {
+    let unique: HashSet<&Uuid> = player_ids.iter().collect();
+    unique.len() == player_ids.len()
+        && player_ids.len() == players.len()
+        && players.iter().all(|p| unique.contains(&p.id))
+}
+
+/// Réordonne la table : le joueur d'indice `i` prend la place `i + 1`.
+pub async fn reorder_seats(
+    conn: &mut AsyncPgConnection,
+    user_id: Uuid,
+    id: Uuid,
+    payload: ReorderSeatsRequest,
+) -> Result<Vec<GrimoirePlayerResponse>, ApiError> {
+    conn.transaction::<_, ApiError, _>(async move |conn| {
+        let game = GameRepository::find_by_id_for_update(conn, id)
+            .await?
+            .ok_or_else(game_not_found)?;
+        require_storyteller(conn, &game, user_id, "reorder the table").await?;
+        if !is_seated(game.status) {
+            return Err(ApiError::new(ErrorCode::WrongPhase).with_detail(
+                "Seats can only be changed between the distribution and the end of the game",
+            ));
+        }
+        let players = GamePlayerRepository::find_by_game(conn, game.id).await?;
+        if !is_full_permutation(&players, &payload.player_ids) {
+            return Err(ApiError::new(ErrorCode::ValidationFailed)
+                .with_detail("player_ids must list every player of the game exactly once"));
+        }
+
+        // La contrainte d'unicité (partie, place) n'est pas différable : on libère d'abord toutes
+        // les places (NULL est toujours distinct), puis on les réattribue.
+        for player in &players {
+            GamePlayerRepository::update(
+                conn,
+                player.id,
+                GamePlayerChangeset {
+                    seat_position: Some(None),
+                    ..Default::default()
+                },
+            )
+            .await?;
+        }
+        for (index, player_id) in payload.player_ids.iter().enumerate() {
+            GamePlayerRepository::update(
+                conn,
+                *player_id,
+                GamePlayerChangeset {
+                    seat_position: Some(Some(index as i32 + 1)),
+                    ..Default::default()
+                },
+            )
+            .await?;
+        }
+
+        log_public_event(
+            conn,
+            &game,
+            "seats_reordered",
+            user_id,
+            serde_json::json!({ "player_ids": payload.player_ids }),
+        )
+        .await?;
+
+        let roles = load_roles(conn, &game.script_id).await?;
+        Ok(
+            GamePlayerRepository::find_by_game_with_pseudo(conn, game.id)
+                .await?
+                .into_iter()
+                .map(|(player, pseudo)| to_response(&roles, player, pseudo))
+                .collect(),
+        )
     })
     .await
 }

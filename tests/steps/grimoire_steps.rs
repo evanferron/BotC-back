@@ -14,6 +14,18 @@ impl ApiWorld {
         );
         self.send_as("PUT", &uri, Some(actor), Some(payload)).await;
     }
+
+    async fn reorder(&mut self, actor: &str, list: &str) {
+        let ids: Vec<String> = pseudos(list).map(|p| self.player_id(p)).collect();
+        let uri = format!("/api/games/{}/seats", self.game_id());
+        let payload = serde_json::json!({ "player_ids": ids });
+        self.send_as("PUT", &uri, Some(actor), Some(payload)).await;
+    }
+}
+
+/// `"Alice", "Bruno"` → `Alice`, `Bruno`.
+fn pseudos(list: &str) -> impl Iterator<Item = &str> {
+    list.split(',').map(|p| p.trim().trim_matches('"'))
 }
 
 #[when("le conteur consulte le grimoire")]
@@ -82,4 +94,49 @@ async fn then_sees_role(world: &mut ApiWorld, pseudo: String, role_id: String) {
         "body : {}",
         world.body
     );
+}
+
+#[given(regex = r"^le conteur place la table dans l'ordre (.+)$")]
+#[when(regex = r"^le conteur place la table dans l'ordre (.+)$")]
+async fn when_reorder(world: &mut ApiWorld, list: String) {
+    world.reorder("Conteur", &list).await;
+}
+
+#[when(regex = r"^(\w+) place la table dans l'ordre (.+)$")]
+async fn when_player_reorders(world: &mut ApiWorld, actor: String, list: String) {
+    world.reorder(&actor, &list).await;
+}
+
+/// Vérifie l'ordre vu par les joueurs (liste des joueurs) et les places 1, 2, 3…
+#[then(regex = r"^la table est dans l'ordre (.+)$")]
+async fn then_table_order(world: &mut ApiWorld, list: String) {
+    let expected: Vec<&str> = pseudos(&list).collect();
+    let uri = format!("/api/games/{}/players", world.game_id());
+    world.send_as("GET", &uri, Some("Alice"), None).await;
+    let players = world.body.as_array().expect("liste attendue");
+    let actual: Vec<(&str, i64)> = players
+        .iter()
+        .map(|p| {
+            (
+                p["pseudo"].as_str().unwrap(),
+                p["seat_position"].as_i64().expect("place attendue"),
+            )
+        })
+        .collect();
+    let wanted: Vec<(&str, i64)> = expected.iter().zip(1..).map(|(p, s)| (*p, s)).collect();
+    assert_eq!(actual, wanted);
+}
+
+#[then(regex = r"^le grimoire est dans l'ordre (.+)$")]
+async fn then_grimoire_order(world: &mut ApiWorld, list: String) {
+    let uri = format!("/api/games/{}/grimoire", world.game_id());
+    world.send_as("GET", &uri, Some("Conteur"), None).await;
+    let actual: Vec<&str> = world
+        .body
+        .as_array()
+        .expect("liste attendue")
+        .iter()
+        .map(|p| p["pseudo"].as_str().unwrap())
+        .collect();
+    assert_eq!(actual, pseudos(&list).collect::<Vec<_>>());
 }
