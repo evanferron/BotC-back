@@ -852,9 +852,12 @@ pub async fn send_message(
 ) -> Result<MessageResponse, ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let game = lock_game_as_storyteller(conn, id, user_id, "send a message").await?;
-        if matches!(game.status, GameStatus::Lobby | GameStatus::Distribution) {
+        if matches!(
+            game.status,
+            GameStatus::Lobby | GameStatus::Distribution | GameStatus::Ended
+        ) {
             return Err(ApiError::new(ErrorCode::WrongPhase)
-                .with_detail("Messages can only be sent once the game has started"));
+                .with_detail("Messages can only be sent while the game is being played"));
         }
         let players = GamePlayerRepository::find_by_game(conn, game.id).await?;
         if !players.iter().any(|p| p.id == recipient_id) {

@@ -18,6 +18,8 @@ pub struct GameResponse {
     pub player_count: i32,
     pub current_round: i32,
     pub winner: Option<Alignment>,
+    /// Raison de la fin, annoncée avec le camp vainqueur.
+    pub end_reason: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -33,6 +35,7 @@ impl From<Game> for GameResponse {
             player_count: item.player_count,
             current_round: item.current_round,
             winner: item.winner,
+            end_reason: item.end_reason,
             created_at: item.created_at,
             updated_at: item.updated_at,
         }

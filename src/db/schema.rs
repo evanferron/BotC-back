@@ -150,6 +150,7 @@ diesel::table! {
         winner -> Nullable<Alignment>,
         created_at -> Timestamptz,
         updated_at -> Timestamptz,
+        end_reason -> Nullable<Text>,
     }
 }
 

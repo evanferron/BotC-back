@@ -9,6 +9,7 @@ use crate::common::state::AppState;
 pub mod composition;
 pub mod day;
 pub mod dto;
+pub mod end;
 pub mod grimoire;
 pub mod handler;
 pub mod night;
@@ -32,4 +33,5 @@ pub fn routes() -> OpenApiRouter<AppState> {
         .merge(night::routes())
         .merge(day::routes())
         .merge(grimoire::routes())
+        .merge(end::routes())
 }

@@ -34,6 +34,9 @@ use crate::modules::game::service::{
     log_public_event, require_storyteller,
 };
 
+/// Raison affichée quand le Maire fait gagner son équipe.
+const MAYOR_END_REASON: &str = "Le Maire : trois joueurs en vie et aucune exécution.";
+
 fn wrong_phase(detail: &str) -> ApiError {
     ApiError::new(ErrorCode::WrongPhase).with_detail(detail.to_string())
 }
@@ -581,6 +584,7 @@ pub async fn end_day(
                 GameChangeset {
                     status: Some(GameStatus::Ended),
                     winner: Some(Some(winner)),
+                    end_reason: Some(Some(MAYOR_END_REASON.to_string())),
                     ..Default::default()
                 },
             )

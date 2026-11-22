@@ -29,6 +29,9 @@ questions ouvertes) et `docs/PLAN.md` (plan d'implémentation ; sa section « Mi
   (`PUT …/players/{player_id}/state`) : vie, vote fantôme, rôle réel, rôle affiché, rôle de façade
   (`registered_role_id`, utilisé par la Vierge), équipe, note. Le changement de phase libre (`PUT /games/{id}`)
   n'existe plus : chaque transition passe par une action dédiée.
+  Sous-module `modules/game/end` : fin déclarée par le conteur (`POST /end`, `winner` + `reason`, rejouable sur
+  une partie terminée pour changer le camp) et récapitulatif (`GET /summary`, refusé avant la fin : aucun rôle ne
+  doit fuiter en cours de partie). Une partie `ENDED` refuse toute action de jeu, sauf ce changement de camp.
 - `modules/script` : catalogue en lecture seule (`GET /scripts`, `GET /scripts/{id}`), sans lien avec une partie :
   il ne peut donc pas révéler une composition. Le front s'en sert pour la liste des rôles, hors partie comme en partie.
   Pas encore de jour/vote côté API, ni de temps réel (WebSocket).

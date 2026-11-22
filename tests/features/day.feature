@@ -239,6 +239,7 @@ Feature: Jour et vote
         When le conteur termine le jour
         Then la partie est en "Ended"
         And le camp "Good" a gagné
+        And la raison de la fin est "Le Maire : trois joueurs en vie et aucune exécution."
 
     Scenario: Le Maire ne gagne pas s'il y a une exécution
         Given "Alice" a le rôle "mayor"

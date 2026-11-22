@@ -25,6 +25,8 @@ pub struct Game {
     pub winner: Option<Alignment>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    /// Raison de la fin, annoncée avec le camp vainqueur.
+    pub end_reason: Option<String>,
 }
 
 /// Modèle pour les insertions (INSERT INTO).
@@ -51,6 +53,7 @@ pub struct GameChangeset {
     pub player_count: Option<i32>,
     pub current_round: Option<i32>,
     pub winner: Option<Option<Alignment>>,
+    pub end_reason: Option<Option<String>>,
 }
 
 /// Phase de la partie (enum PostgreSQL `game_status`), dans l'ordre du déroulé.
