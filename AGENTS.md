@@ -29,6 +29,9 @@ questions ouvertes) et `docs/PLAN.md` (plan d'implémentation ; sa section « Mi
   …/composition`, liste vide = tirage au hasard au lancement). Seul l'injouable est refusé (`INVALID_COMPOSITION` :
   nombre de cartes, rôle hors script ou en double, pas de Démon, rôle affiché de l'Ivrogne invalide) ; une
   répartition inhabituelle reste le choix du conteur. Règles pures dans `composition/rules.rs`, tirage dans `draw.rs`.
+  Propositions non enregistrées : tirage (`POST …/composition/draw`) et compositions conseillées
+  (`GET …/composition/suggestions`), définies dans `presets.rs` comme des listes de rôles par ordre de préférence
+  et tronquées selon la répartition conseillée : une même composition vaut de 5 à 15 joueurs.
   Sous-module `modules/game/grimoire` : état complet des joueurs pour le conteur et correction
   (`PUT …/players/{player_id}/state`) : vie, vote fantôme, rôle réel, rôle affiché, rôle de façade
   (`registered_role_id`, utilisé par la Vierge), équipe, note ; ordre de la table (`PUT …/seats`, liste complète

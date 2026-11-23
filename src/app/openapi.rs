@@ -129,6 +129,8 @@ mod tests {
             "/api/games/{id}/players/{player_id}/state",
             "/api/games/{id}/seats",
             "/api/games/{id}/composition",
+            "/api/games/{id}/composition/suggestions",
+            "/api/games/{id}/composition/draw",
             "/api/games/{id}/end",
             "/api/games/{id}/summary",
         ] {

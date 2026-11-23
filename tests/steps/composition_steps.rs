@@ -138,3 +138,48 @@ async fn then_roles_in_play(world: &mut ApiWorld, list: String) {
     expected.sort();
     assert_eq!(world.roles_in_grimoire().await, expected);
 }
+
+#[when(expr = "{string} demande les compositions conseillées")]
+async fn when_suggestions(world: &mut ApiWorld, actor: String) {
+    let uri = format!("/api/games/{}/composition/suggestions", world.game_id());
+    world.send_as("GET", &uri, Some(&actor), None).await;
+}
+
+#[when(expr = "{string} tire une composition au hasard")]
+async fn when_draw(world: &mut ApiWorld, actor: String) {
+    let uri = format!("/api/games/{}/composition/draw", world.game_id());
+    world.send_as("POST", &uri, Some(&actor), None).await;
+}
+
+#[then(regex = r"^les compositions conseillées sont (.+)$")]
+async fn then_suggestion_ids(world: &mut ApiWorld, list: String) {
+    let actual: Vec<&str> = world
+        .body
+        .as_array()
+        .expect("liste attendue")
+        .iter()
+        .map(|s| s["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(actual, ids(&list));
+}
+
+#[then(expr = "chaque composition conseillée compte {int} cartes")]
+async fn then_suggestion_sizes(world: &mut ApiWorld, count: usize) {
+    for suggestion in world.body.as_array().unwrap() {
+        assert_eq!(
+            suggestion["cards"].as_array().unwrap().len(),
+            count,
+            "{suggestion}"
+        );
+    }
+}
+
+#[then(expr = "le tirage compte {int} cartes")]
+async fn then_draw_size(world: &mut ApiWorld, count: usize) {
+    assert_eq!(
+        world.body["cards"].as_array().unwrap().len(),
+        count,
+        "body : {}",
+        world.body
+    );
+}

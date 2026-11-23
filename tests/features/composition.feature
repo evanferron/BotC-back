@@ -58,3 +58,27 @@ Feature: Composition choisie par le conteur
         Given "Conteur" a lancé la partie
         When le conteur choisit la composition "imp", "poisoner", "chef", "empath", "monk"
         Then le statut de la réponse est 409
+
+
+    # ============================================================================
+    # Propositions : compositions conseillées et tirage
+    # ============================================================================
+
+    Scenario: Le conteur reçoit les compositions conseillées pour sa table
+        When "Conteur" demande les compositions conseillées
+        Then le statut de la réponse est 200
+        And les compositions conseillées sont "discovery", "balanced", "chaos"
+        And chaque composition conseillée compte 5 cartes
+
+    Scenario: Le tirage n'est pas enregistré
+        When "Conteur" tire une composition au hasard
+        Then le statut de la réponse est 200
+        And le tirage compte 5 cartes
+        When "Conteur" consulte la composition
+        Then la composition sera tirée au hasard
+
+    Scenario: Un joueur ne reçoit pas de proposition
+        When "Alice" demande les compositions conseillées
+        Then le statut de la réponse est 403
+        When "Alice" tire une composition au hasard
+        Then le statut de la réponse est 403

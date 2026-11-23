@@ -53,3 +53,18 @@ pub struct CompositionResponse {
     /// Répartition conseillée (sans l'effet du Baron, appliqué par le client).
     pub recommended: Option<CompositionBreakdown>,
 }
+
+/// Composition conseillée, construite pour le nombre de joueurs de la partie.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct CompositionSuggestion {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub cards: Vec<CompositionCard>,
+}
+
+/// Composition proposée (tirage ou suggestion), pas encore enregistrée.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct DrawnCompositionResponse {
+    pub cards: Vec<CompositionCard>,
+}

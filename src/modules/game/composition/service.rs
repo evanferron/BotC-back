@@ -4,6 +4,7 @@ use diesel_async::{AsyncConnection, AsyncPgConnection};
 use uuid::Uuid;
 
 use crate::common::error::{ApiError, ErrorCode};
+use crate::db::composition_template::model::CompositionTemplate;
 use crate::db::composition_template::repository::CompositionTemplateRepository;
 use crate::db::game::model::{Game, GameStatus};
 use crate::db::game::repository::GameRepository;
@@ -11,10 +12,14 @@ use crate::db::game_card::model::NewGameCard;
 use crate::db::game_card::repository::GameCardRepository;
 use crate::db::game_event::model::EventAudience;
 use crate::db::repository::prelude::*;
+use crate::db::role::model::Role;
 use crate::db::role::repository::RoleRepository;
+use crate::modules::game::composition::draw::{DrawnCard, draw_composition};
 use crate::modules::game::composition::dto::{
-    CompositionCard, CompositionResponse, SetCompositionRequest,
+    CompositionCard, CompositionResponse, CompositionSuggestion, DrawnCompositionResponse,
+    SetCompositionRequest,
 };
+use crate::modules::game::composition::presets::{build_preset, presets_for};
 use crate::modules::game::composition::rules::{ChosenCard, validate_composition};
 use crate::modules::game::service::{game_not_found, log_event, require_storyteller};
 
@@ -119,4 +124,82 @@ pub async fn set_composition(
         to_response(conn, &game).await
     })
     .await
+}
+
+impl From<DrawnCard> for CompositionCard {
+    fn from(card: DrawnCard) -> Self {
+        Self {
+            role_id: card.role_id,
+            shown_role_id: card.shown_role_id,
+        }
+    }
+}
+
+impl From<ChosenCard> for CompositionCard {
+    fn from(card: ChosenCard) -> Self {
+        Self {
+            role_id: card.role_id,
+            shown_role_id: card.shown_role_id,
+        }
+    }
+}
+
+/// Partie, rôles du script et répartition conseillée : de quoi proposer une composition.
+async fn load_for_proposal(
+    conn: &mut AsyncPgConnection,
+    user_id: Uuid,
+    id: Uuid,
+) -> Result<(Game, Vec<Role>, CompositionTemplate), ApiError> {
+    let game = GameRepository::find_by_id(conn, id)
+        .await?
+        .ok_or_else(game_not_found)?;
+    require_storyteller(conn, &game, user_id, "prepare a composition").await?;
+    let template = CompositionTemplateRepository::find_by_id(conn, game.player_count)
+        .await?
+        .ok_or_else(|| {
+            ApiError::new(ErrorCode::BadRequest).with_detail(format!(
+                "No recommended breakdown for {} players",
+                game.player_count
+            ))
+        })?;
+    let roles = RoleRepository::find_by_script(conn, &game.script_id).await?;
+    Ok((game, roles, template))
+}
+
+/// Compositions conseillées du script, construites pour le nombre de joueurs de la partie.
+pub async fn get_suggestions(
+    conn: &mut AsyncPgConnection,
+    user_id: Uuid,
+    id: Uuid,
+) -> Result<Vec<CompositionSuggestion>, ApiError> {
+    let (game, roles, template) = load_for_proposal(conn, user_id, id).await?;
+    Ok(presets_for(&game.script_id)
+        .iter()
+        // Une composition qui ne tient pas dans ce script n'est pas proposée
+        .filter_map(|preset| {
+            build_preset(&roles, &template, preset)
+                .ok()
+                .map(|cards| CompositionSuggestion {
+                    id: preset.id.to_string(),
+                    name: preset.name.to_string(),
+                    description: preset.description.to_string(),
+                    cards: cards.into_iter().map(Into::into).collect(),
+                })
+        })
+        .collect())
+}
+
+/// Tire une composition au hasard selon la répartition conseillée, sans l'enregistrer : le conteur
+/// la retouche avant de l'enregistrer.
+pub async fn draw(
+    conn: &mut AsyncPgConnection,
+    user_id: Uuid,
+    id: Uuid,
+) -> Result<DrawnCompositionResponse, ApiError> {
+    let (_, roles, template) = load_for_proposal(conn, user_id, id).await?;
+    let cards =
+        draw_composition(&roles, &template, &mut rand::rng()).map_err(ApiError::internal)?;
+    Ok(DrawnCompositionResponse {
+        cards: cards.into_iter().map(Into::into).collect(),
+    })
 }

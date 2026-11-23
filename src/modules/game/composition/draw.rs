@@ -20,6 +20,16 @@ pub struct DrawnCard {
     pub shown_role_id: Option<String>,
 }
 
+/// Nombre de Villageois et d'Étrangers : le Baron remplace deux Villageois par deux Étrangers.
+pub(super) fn good_counts(template: &CompositionTemplate, minions: &[String]) -> (i32, i32) {
+    let shift = if minions.iter().any(|id| id == BARON) {
+        template.townsfolk.min(2)
+    } else {
+        0
+    };
+    (template.townsfolk - shift, template.outsiders + shift)
+}
+
 /// Tire une composition respectant la répartition `template` parmi les rôles du script.
 ///
 /// - Le Baron remplace deux Habitants par deux Étrangers.
@@ -46,12 +56,7 @@ pub fn draw_composition<R: Rng + ?Sized>(
     let demons = pick(of_type(CharacterType::Demon), template.demons, rng)?;
     let minions = pick(of_type(CharacterType::Minion), template.minions, rng)?;
 
-    let (mut townsfolk_count, mut outsider_count) = (template.townsfolk, template.outsiders);
-    if minions.iter().any(|id| id == BARON) {
-        let shift = townsfolk_count.min(2);
-        townsfolk_count -= shift;
-        outsider_count += shift;
-    }
+    let (townsfolk_count, outsider_count) = good_counts(template, &minions);
 
     let outsiders = pick(of_type(CharacterType::Outsider), outsider_count, rng)?;
     let townsfolk = pick(of_type(CharacterType::Townsfolk), townsfolk_count, rng)?;
@@ -159,7 +164,13 @@ pub(super) mod tests {
             .collect()
     }
 
-    fn template(player_count: i32, t: i32, o: i32, m: i32, d: i32) -> CompositionTemplate {
+    pub(in crate::modules::game::composition) fn template(
+        player_count: i32,
+        t: i32,
+        o: i32,
+        m: i32,
+        d: i32,
+    ) -> CompositionTemplate {
         CompositionTemplate {
             player_count,
             townsfolk: t,
