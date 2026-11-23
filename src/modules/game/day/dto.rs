@@ -154,6 +154,6 @@ pub struct NominateResponse {
 pub struct EndDayResponse {
     pub executed_player_id: Option<Uuid>,
     pub game_status: GameStatus,
-    /// Renseigné si la partie se termine (victoire du Maire).
+    /// Renseigné si la partie se termine (Maire, Saint, Démon exécuté, deux vivants).
     pub winner: Option<Alignment>,
 }

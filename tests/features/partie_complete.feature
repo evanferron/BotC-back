@@ -20,26 +20,35 @@ Feature: Partie complète
         When le conteur termine la nuit sans mort
         Then la partie est en "Day"
 
-        # Le village nomme le Démon et l'exécute
-        When le conteur enregistre la nomination de "Emilie" par "Alice"
+        # Le village exécute l'Empoisonneur, la nuit tombe
+        When le conteur enregistre la nomination de "David" par "Alice"
         Then le statut de la réponse est 201
         Given le conteur ouvre le vote
         And "Alice", "Bruno", "Chloe" votent pour
         And "David" vote contre
         And "Emilie" vote contre
         Then le vote est clos avec 3 voix pour
-        And "Emilie" est sur l'échafaud
+        And "David" est sur l'échafaud
         When le conteur termine le jour
-        Then "Emilie" est mort
+        Then "David" est mort
         And la partie est en "Night"
         And la partie est à la manche 2
 
-        # Seconde nuit avec une mort, puis le conteur déclare la victoire
+        # Seconde nuit avec une mort, puis le village exécute le Démon : la partie s'arrête seule
         When le conteur termine la nuit avec la mort de "Bruno"
         Then la partie est en "Day"
         And "Bruno" est mort
-        When le conteur termine la partie : victoire "Good", "Le Démon a été exécuté."
+        When le conteur enregistre la nomination de "Emilie" par "Alice"
+        Given le conteur ouvre le vote
+        And "Alice", "Chloe" votent pour
+        And "Emilie" vote contre
+        # Les morts gardent leur vote fantôme en votant contre
+        And "Bruno" vote contre
+        And "David" vote contre
+        Then "Emilie" est sur l'échafaud
+        When le conteur termine le jour
         Then la partie est en "Ended"
         And le camp "Good" a gagné
+        And la raison de la fin est "Le Démon est mort."
         When "Alice" consulte le récapitulatif
         Then le récapitulatif révèle le rôle "imp" de "Emilie"

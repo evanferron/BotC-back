@@ -4,6 +4,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 use validator::Validate;
 
+use crate::db::game::model::GameStatus;
 use crate::db::night_action::model::ActionStatus;
 use crate::db::player_message::model::{MessageKind, PlayerMessage};
 use crate::db::role::model::ActionKind;
@@ -116,6 +117,8 @@ pub struct EndNightRequest {
 pub struct EndNightResponse {
     /// Étapes laissées sans suite, passées automatiquement.
     pub skipped_step_ids: Vec<Uuid>,
+    /// `Day`, ou `Ended` si la partie s'arrête à l'aube (Démon mort, deux vivants).
+    pub game_status: GameStatus,
 }
 
 // ---------------------------------------------------------------------------

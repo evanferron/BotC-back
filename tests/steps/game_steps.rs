@@ -626,6 +626,7 @@ async fn when_end_night_with_death(world: &mut ApiWorld, pseudo: String) {
         .await;
 }
 
+#[given("le conteur fait tomber la nuit")]
 #[when("le conteur fait tomber la nuit")]
 async fn when_start_night(world: &mut ApiWorld) {
     let uri = format!("/api/games/{}/night/start", world.game_id());

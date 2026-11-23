@@ -94,3 +94,64 @@ Feature: Fin de partie
         Given le conteur termine la partie : victoire "Good"
         When le conteur envoie le message "Bonjour" à "Alice"
         Then le statut de la réponse est 409
+
+
+    # ============================================================================
+    # Fin détectée automatiquement
+    # ============================================================================
+
+    Scenario: Le Démon exécuté fait gagner le bon camp
+        Given le conteur enregistre la nomination de "Emilie" par "Alice"
+        And le conteur ouvre le vote
+        And "Alice", "Bruno", "Chloe" votent pour
+        And le conteur clôt le vote
+        When le conteur termine le jour
+        Then la partie est en "Ended"
+        And le camp "Good" a gagné
+        And la raison de la fin est "Le Démon est mort."
+
+    Scenario: La Femme écarlate remplace le Démon exécuté
+        Given "David" a le rôle "scarlet_woman"
+        And le conteur enregistre la nomination de "Emilie" par "Alice"
+        And le conteur ouvre le vote
+        And "Alice", "Bruno", "Chloe" votent pour
+        And le conteur clôt le vote
+        When le conteur termine le jour
+        Then la partie est en "Night"
+        And le grimoire donne le rôle "imp" à "David"
+
+    Scenario: Le Saint exécuté fait perdre le bon camp
+        Given "Bruno" a le rôle "saint"
+        And le conteur enregistre la nomination de "Bruno" par "Alice"
+        And le conteur ouvre le vote
+        And "Alice", "Chloe", "David" votent pour
+        And le conteur clôt le vote
+        When le conteur termine le jour
+        Then la partie est en "Ended"
+        And le camp "Evil" a gagné
+        And la raison de la fin est "Le Saint a été exécuté."
+
+    Scenario: Le Saint empoisonné peut être exécuté sans perdre
+        Given "Bruno" a le rôle "saint"
+        And le conteur pose les statuts "Poisoned" sur "Bruno"
+        And le conteur enregistre la nomination de "Bruno" par "Alice"
+        And le conteur ouvre le vote
+        And "Alice", "Chloe", "David" votent pour
+        And le conteur clôt le vote
+        When le conteur termine le jour
+        Then la partie est en "Night"
+
+    Scenario: Le Démon tué la nuit fait gagner le bon camp à l'aube
+        Given le conteur fait tomber la nuit
+        When le conteur termine la nuit avec la mort de "Emilie"
+        Then la partie est en "Ended"
+        And le camp "Good" a gagné
+
+    Scenario: Deux vivants à l'aube font gagner le mauvais camp
+        Given le conteur fait tomber la nuit
+        And "Bruno" est mort pendant la nuit
+        And "Chloe" est mort pendant la nuit
+        When le conteur termine la nuit avec la mort de "Alice"
+        Then la partie est en "Ended"
+        And le camp "Evil" a gagné
+        And la raison de la fin est "Il ne reste que deux joueurs en vie."

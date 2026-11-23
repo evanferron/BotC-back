@@ -11,6 +11,9 @@ Feature: Moteur de nuit
         And le conteur choisit la composition "imp", "baron", "monk", "soldier", "mayor"
         And "Conteur" a lancé la partie
         And toutes les cartes sont choisies
+        # Bruno, qui meurt dans les scénarios, n'est jamais le Démon : la partie continue
+        And "Emilie" a le rôle "imp"
+        And "Bruno" a le rôle "monk"
 
 
     # ============================================================================

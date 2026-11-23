@@ -3,6 +3,7 @@
 //! Tout est public (les mains se lèvent à la table) : une seule vue pour tous les membres.
 //! La Vierge et le Maire sont appliqués automatiquement (voir `rules`).
 
+use crate::modules::game::end::service::{after_execution, finish_game};
 use crate::modules::game::tokens::is_impaired;
 use std::collections::HashMap;
 
@@ -332,12 +333,22 @@ pub async fn nominate(
             serde_json::json!({ "executed_player_id": nominator.id }),
         )
         .await?;
+        let virgin = Some(VirginOutcome {
+            executed_player_id: nominator.id,
+        });
+        if let Some(ended) =
+            after_execution(conn, &game, &nominator, alive_count(&players), user_id).await?
+        {
+            return Ok(NominateResponse {
+                nomination: NominationResponse::new(&nomination, &[]),
+                virgin,
+                game_status: ended.status,
+            });
+        }
         let game = enter_night(conn, game, user_id).await?;
         Ok(NominateResponse {
             nomination: NominationResponse::new(&nomination, &[]),
-            virgin: Some(VirginOutcome {
-                executed_player_id: nominator.id,
-            }),
+            virgin,
             game_status: game.status,
         })
     })
@@ -563,6 +574,19 @@ pub async fn end_day(
         )
         .await?;
 
+        // Exécution : Saint, Femme écarlate, Démon mort, deux vivants
+        if let Some(executed) =
+            executed_player_id.and_then(|id| players.iter().find(|p| p.id == id))
+            && let Some(ended) =
+                after_execution(conn, &game, executed, alive_count(&players), user_id).await?
+        {
+            return Ok(EndDayResponse {
+                executed_player_id,
+                game_status: ended.status,
+                winner: ended.winner,
+            });
+        }
+
         // Maire : trois vivants et aucune exécution, son équipe gagne
         let alive: HashMap<Uuid, &GamePlayer> = players
             .iter()
@@ -586,25 +610,7 @@ pub async fn end_day(
             let winner = mayor
                 .and_then(|p| p.current_alignment)
                 .unwrap_or(Alignment::Good);
-            let game = GameRepository::update(
-                conn,
-                game.id,
-                GameChangeset {
-                    status: Some(GameStatus::Ended),
-                    winner: Some(Some(winner)),
-                    end_reason: Some(Some(MAYOR_END_REASON.to_string())),
-                    ..Default::default()
-                },
-            )
-            .await?;
-            log_public_event(
-                conn,
-                &game,
-                "game_ended",
-                user_id,
-                serde_json::json!({ "winner": winner, "reason": "mayor" }),
-            )
-            .await?;
+            let game = finish_game(conn, &game, winner, MAYOR_END_REASON, user_id).await?;
             return Ok(EndDayResponse {
                 executed_player_id,
                 game_status: game.status,

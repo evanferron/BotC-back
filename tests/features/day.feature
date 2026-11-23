@@ -267,4 +267,6 @@ Feature: Jour et vote
         And le conteur clôt le vote
         When le conteur termine le jour
         Then "David" est mort
-        And la partie est en "Night"
+        # Deux vivants après l'exécution : le mauvais camp gagne, pas le Maire
+        And la partie est en "Ended"
+        And le camp "Evil" a gagné

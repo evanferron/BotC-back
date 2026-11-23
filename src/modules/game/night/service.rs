@@ -1,6 +1,7 @@
 //! Moteur de nuit : le conteur déroule les réveils, les joueurs répondent, rien n'est public
 //! avant le lever du jour.
 
+use crate::modules::game::end::service::finish_if_over;
 use std::collections::HashMap;
 
 use diesel_async::{AsyncConnection, AsyncPgConnection};
@@ -726,7 +727,15 @@ pub async fn end_night(
             .await?;
         }
 
-        Ok(EndNightResponse { skipped_step_ids })
+        // Démon mort ou deux vivants : la partie s'arrête à l'aube
+        let game_status = match finish_if_over(conn, &game, user_id).await? {
+            Some(ended) => ended.status,
+            None => game.status,
+        };
+        Ok(EndNightResponse {
+            skipped_step_ids,
+            game_status,
+        })
     })
     .await
 }

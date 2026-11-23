@@ -22,6 +22,12 @@ questions ouvertes) et `docs/PLAN.md` (plan d'implémentation ; sa section « Mi
   journal (`game_events`).
 - `modules/game` : création, lobby (rejoindre par code, joueurs, quitter, exclure), lancement et distribution des
   cartes. Sous-module `modules/game/night` : moteur de nuit, messages du conteur, rôles du script.
+  Nuit automatique (`night/autopilot.rs`) : à la tombée de la nuit, tous les rôles qui choisissent reçoivent leur
+  demande en même temps ; à chaque réponse, les étapes sont traitées dans l'ordre du script jusqu'à la première
+  qui attend un joueur (poison et protection posés, Diable qui tue sauf Moine/Soldat, Diable qui se tue → un Sbire
+  hérite, informations calculées dans `night/info.rs` et envoyées, fausses si la capacité ne fonctionne pas).
+  Morts proposés (`night_death_proposed`), nuit résolue (`night_resolved`) ; le conteur lève le jour. Les étapes
+  `custom` restent manuelles. Fausse piste de la Diseuse tirée à la première nuit (`night/effects.rs`).
   Sous-module `modules/game/day` : conseil, nominations, votes publics et définitifs (clôture automatique quand
   tous ceux qui peuvent voter ont répondu), échafaud (seuil = moitié des vivants arrondie au-dessus, égalité =
   personne), fin du jour (exécution puis nuit). Règles pures dans `day/rules.rs`, testées unitairement.
@@ -38,6 +44,9 @@ questions ouvertes) et `docs/PLAN.md` (plan d'implémentation ; sa section « Mi
   des joueurs dans le sens horaire, de la distribution à la fin). Les listes de joueurs suivent toujours cet
   ordre (`seat_position`, puis arrivée). Le changement de phase libre (`PUT /games/{id}`)
   n'existe plus : chaque transition passe par une action dédiée.
+  Statuts du conteur (`modules/game/tokens.rs`, table `player_tokens`) : empoisonné, ivre, protégé, fausse piste,
+  marqué ; posés via le champ `tokens` de la correction, visibles du seul conteur. Empoisonné et ivre neutralisent la
+  Vierge et le Maire ; le poison et la protection tombent à l'entrée de la nuit suivante (`tokens_expired`).
   Sous-module `modules/game/end` : fin déclarée par le conteur (`POST /end`, `winner` + `reason`, rejouable sur
   une partie terminée pour changer le camp) et récapitulatif (`GET /summary`, refusé avant la fin : aucun rôle ne
   doit fuiter en cours de partie). Une partie `ENDED` refuse toute action de jeu, sauf ce changement de camp.
