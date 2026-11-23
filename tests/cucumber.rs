@@ -8,6 +8,7 @@ mod common;
 
 mod steps {
     pub mod auth_steps;
+    pub mod autopilot_steps;
     pub mod common_steps;
     pub mod composition_steps;
     pub mod day_steps;

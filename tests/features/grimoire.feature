@@ -157,6 +157,12 @@ Feature: Grimoire et corrections du conteur
         Given le conteur pose les statuts "Poisoned" sur "Alice"
         Then aucun joueur n'expose de statut
 
+    Scenario: Le poison et la protection tombent à la nuit suivante
+        Given le conteur pose les statuts "Poisoned, Protected, RedHerring, Marked" sur "Alice"
+        And le conteur termine la nuit sans mort
+        When le conteur termine le jour
+        Then le grimoire donne les statuts "RedHerring, Marked" à "Alice"
+
     Scenario: Un statut inconnu est refusé
         When le conteur pose les statuts "Cursed" sur "Alice"
         Then le statut de la réponse est 422

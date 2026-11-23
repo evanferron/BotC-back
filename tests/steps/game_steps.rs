@@ -458,7 +458,6 @@ async fn then_steps_ordered(world: &mut ApiWorld) {
             "ordre : {}",
             world.body
         );
-        assert_eq!(step["status"], "Pending", "statut : {step}");
     }
 }
 
@@ -657,4 +656,27 @@ async fn then_round(world: &mut ApiWorld, expected: i64) {
         "body : {}",
         world.body
     );
+}
+
+#[given(expr = "le conteur ajoute une étape {string} du rôle {string} pour {string}")]
+async fn given_role_step(world: &mut ApiWorld, kind: String, role_id: String, pseudo: String) {
+    let uri = format!("/api/games/{}/night/steps", world.game_id());
+    let payload = serde_json::json!({
+        "actor_id": world.player_id(&pseudo),
+        "role_id": role_id,
+        "action_kind": kind,
+    });
+    world
+        .send_as("POST", &uri, Some("Conteur"), Some(payload))
+        .await;
+    assert_eq!(world.status, 204, "ajout d'étape : {}", world.body);
+    let night = world.night().await;
+    let last = night["steps"].as_array().unwrap().last().unwrap().clone();
+    world.step_id = last["id"].as_str().map(str::to_string);
+}
+
+#[when("le conteur ignore le choix")]
+async fn when_ignore(world: &mut ApiWorld) {
+    let payload = serde_json::json!({ "decision": "Ignored" });
+    world.step_action("resolve", Some(payload)).await;
 }

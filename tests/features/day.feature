@@ -232,6 +232,22 @@ Feature: Jour et vote
         Then "Alice" est vivant
         And la partie est en "Council"
 
+    Scenario: La Vierge empoisonnée ne se déclenche pas
+        Given "Bruno" a le rôle "virgin"
+        And le conteur pose les statuts "Poisoned" sur "Bruno"
+        And le conteur termine la nuit sans mort
+        When le conteur enregistre la nomination de "Bruno" par "Alice"
+        Then "Alice" est vivant
+        And la partie est en "Council"
+
+    Scenario: Le Maire ivre ne fait pas gagner son équipe
+        Given "Alice" a le rôle "mayor"
+        And le conteur pose les statuts "Drunk" sur "Alice"
+        And le conteur termine la nuit avec la mort de "Chloe"
+        And "David" est mort pendant la nuit
+        When le conteur termine le jour
+        Then la partie est en "Night"
+
     Scenario: Le Maire fait gagner son équipe à trois vivants sans exécution
         Given "Alice" a le rôle "mayor"
         And le conteur termine la nuit avec la mort de "Chloe"

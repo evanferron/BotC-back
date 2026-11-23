@@ -51,6 +51,12 @@ pub struct NightResponse {
     pub steps: Vec<NightStepResponse>,
     /// Rôles bluff du Démon (tirés à la première nuit).
     pub demon_bluffs: Vec<RoleSummary>,
+    /// Toutes les étapes sont traitées : le conteur peut lever le jour.
+    pub resolved: bool,
+    /// Morts calculés par la nuit automatique, à confirmer au lever du jour.
+    pub proposed_deaths: Vec<Uuid>,
+    /// Joueurs dont la nuit attend encore le choix.
+    pub waiting_count: usize,
 }
 
 /// Choix d'un joueur, selon le gabarit de l'étape.

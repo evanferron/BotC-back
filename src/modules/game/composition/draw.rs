@@ -100,16 +100,13 @@ pub fn shuffled_positions<R: Rng + ?Sized>(count: usize, rng: &mut R) -> Vec<i32
 }
 
 #[cfg(test)]
-pub(super) mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::db::role::model::{ActionKind, Alignment};
     use rand::SeedableRng;
     use rand::rngs::StdRng;
 
-    pub(in crate::modules::game::composition) fn role(
-        id: &str,
-        character_type: CharacterType,
-    ) -> Role {
+    pub(crate) fn role(id: &str, character_type: CharacterType) -> Role {
         Role {
             id: id.to_string(),
             script_id: Some("trouble_brewing".to_string()),
@@ -131,7 +128,7 @@ pub(super) mod tests {
     }
 
     /// Les rôles de Trouble Brewing, sans les données de jeu.
-    pub(in crate::modules::game::composition) fn trouble_brewing() -> Vec<Role> {
+    pub(crate) fn trouble_brewing() -> Vec<Role> {
         let townsfolk = [
             "washerwoman",
             "librarian",
@@ -164,7 +161,7 @@ pub(super) mod tests {
             .collect()
     }
 
-    pub(in crate::modules::game::composition) fn template(
+    pub(crate) fn template(
         player_count: i32,
         t: i32,
         o: i32,

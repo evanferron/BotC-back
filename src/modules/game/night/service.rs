@@ -24,11 +24,13 @@ use crate::db::repository::prelude::*;
 use crate::db::role::model::{ActionKind, CharacterType, Role};
 use crate::db::role::repository::RoleRepository;
 use crate::modules::game::dto::RoleSummary;
+use crate::modules::game::night::autopilot::{advance, open_night, progress};
 use crate::modules::game::night::dto::{
     AddStepRequest, EndNightRequest, EndNightResponse, MessageResponse, NightPromptResponse,
     NightResponse, NightStepResponse, PromptResponse, ResolveStepRequest, SendMessageRequest,
     StepActor, StepChoice, StepDecision,
 };
+use crate::modules::game::night::effects::{apply_choice, draw_red_herring};
 use crate::modules::game::night::plan::{
     CUSTOM_STEP, DEMON_INFO, MINION_INFO, draw_demon_bluffs, plan_night,
 };
@@ -36,6 +38,7 @@ use crate::modules::game::service::{
     Membership, find_membership, game_not_found, load_game_for_member, load_roles, log_event,
     log_public_event, require_storyteller,
 };
+use crate::modules::game::tokens::expire_at_dusk;
 
 fn is_night(status: GameStatus) -> bool {
     matches!(status, GameStatus::FirstNight | GameStatus::Night)
@@ -179,7 +182,11 @@ fn validate_choice(
 
 /// Crée les étapes de la nuit `game.current_round`. À la première nuit, tire aussi les rôles
 /// bluff du Démon. À appeler dans la transaction qui fait entrer la partie dans la nuit.
-pub async fn create_night_steps(conn: &mut AsyncPgConnection, game: &Game) -> Result<(), ApiError> {
+pub async fn create_night_steps(
+    conn: &mut AsyncPgConnection,
+    game: &Game,
+    user_id: Uuid,
+) -> Result<(), ApiError> {
     let first_night = game.status == GameStatus::FirstNight;
     let roles = RoleRepository::find_by_script(conn, &game.script_id).await?;
     let players = GamePlayerRepository::find_by_game(conn, game.id).await?;
@@ -215,7 +222,10 @@ pub async fn create_night_steps(conn: &mut AsyncPgConnection, game: &Game) -> Re
             .collect();
         DemonBluffRepository::create_many(conn, new_bluffs).await?;
     }
-    Ok(())
+    if first_night {
+        draw_red_herring(conn, game, &players, user_id).await?;
+    }
+    open_night(conn, game, user_id).await
 }
 
 // ---------------------------------------------------------------------------
@@ -286,16 +296,20 @@ pub async fn get_night(
         .filter_map(|b| roles.get(&b.role_id).map(RoleSummary::from))
         .collect();
 
+    let progress = progress(conn, &game).await?;
     Ok(NightResponse {
         round: game.current_round,
         is_first_night,
         steps,
         demon_bluffs,
+        resolved: progress.resolved,
+        proposed_deaths: progress.proposed_deaths,
+        waiting_count: progress.waiting_count,
     })
 }
 
 /// Envoie les informations d'équipe : alliés et Démon aux Sbires, Sbires et bluffs au Démon.
-async fn send_team_info(
+pub(crate) async fn send_team_info(
     conn: &mut AsyncPgConnection,
     game: &Game,
     step: &NightAction,
@@ -429,7 +443,7 @@ pub async fn activate_step(
             },
         )
         .await?;
-        Ok(())
+        advance(conn, &game, user_id).await
     })
     .await
 }
@@ -528,8 +542,16 @@ pub async fn resolve_step(
         }
 
         close_prompt(conn, &game, &step, user_id).await?;
+        let effect_target = match payload.decision {
+            StepDecision::Accepted => Some(step.target_id),
+            StepDecision::Modified => Some(changeset.target_id.flatten()),
+            StepDecision::Ignored => Some(None),
+        };
         NightActionRepository::update(conn, step.id, changeset).await?;
-        Ok(())
+        if let Some(target) = effect_target {
+            apply_choice(conn, &game, &step, target, user_id).await?;
+        }
+        advance(conn, &game, user_id).await
     })
     .await
 }
@@ -566,7 +588,7 @@ pub async fn skip_step(
             },
         )
         .await?;
-        Ok(())
+        advance(conn, &game, user_id).await
     })
     .await
 }
@@ -743,7 +765,21 @@ pub(crate) async fn enter_night(
         },
     )
     .await?;
-    create_night_steps(conn, &game).await?;
+    create_night_steps(conn, &game, user_id).await?;
+    // Le poison et la protection de la veille tombent : l'Empoisonneur et le Moine rechoisissent
+    let expired = expire_at_dusk(conn, game.id).await?;
+    if expired > 0 {
+        log_event(
+            conn,
+            &game,
+            "tokens_expired",
+            EventAudience::Storyteller,
+            None,
+            user_id,
+            serde_json::json!({ "count": expired }),
+        )
+        .await?;
+    }
     log_public_event(
         conn,
         &game,
@@ -818,6 +854,8 @@ pub async fn respond(
             },
         )
         .await?;
+        // L'effet s'applique dès la réponse : le conteur n'a rien à reporter
+        apply_choice(conn, &game, &step, target, user_id).await?;
         log_event(
             conn,
             &game,
@@ -833,7 +871,9 @@ pub async fn respond(
                 "target_role_id": role,
             }),
         )
-        .await
+        .await?;
+        // La nuit avance seule : effets, informations, morts
+        advance(conn, &game, user_id).await
     })
     .await
 }

@@ -178,6 +178,7 @@ diesel::table! {
         storyteller_note -> Nullable<Text>,
         created_at -> Timestamptz,
         resolved_at -> Nullable<Timestamptz>,
+        effects_applied -> Bool,
     }
 }
 

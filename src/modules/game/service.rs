@@ -705,7 +705,7 @@ pub async fn pick_card(
                 },
             )
             .await?;
-            crate::modules::game::night::service::create_night_steps(conn, &game).await?;
+            crate::modules::game::night::service::create_night_steps(conn, &game, user_id).await?;
             log_public_event(
                 conn,
                 &game,

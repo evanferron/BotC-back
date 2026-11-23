@@ -1,0 +1,80 @@
+Feature: Nuit automatique
+    Chaque rôle choisit en même temps que les autres ; l'app traite les choix dans l'ordre du script,
+    envoie les informations et calcule les morts. Le conteur n'a plus qu'à lever le jour.
+
+    Background:
+        Given la base de données est réinitialisée
+        And les comptes "Conteur", "Alice", "Bruno", "Chloe", "David", "Emilie" existent
+        And "Conteur" a créé une partie de 5 joueurs
+        And "Alice", "Bruno", "Chloe", "David", "Emilie" rejoignent la partie
+
+
+    Scenario: Les informations attendent l'Empoisonneur, puis partent seules
+        Given le conteur choisit la composition "imp", "poisoner", "washerwoman", "chef", "empath"
+        And "Conteur" a lancé la partie
+        And toutes les cartes sont choisies
+        Then le rôle "poisoner" a une demande
+        And la nuit attend 1 joueur
+        And le rôle "chef" a reçu 0 message
+        When le rôle "poisoner" désigne le rôle "chef"
+        Then le rôle "chef" a reçu 1 message
+        And le rôle "washerwoman" a reçu 1 message
+        And le rôle "empath" a reçu 1 message
+        And la nuit est résolue sans mort
+
+    Scenario: Le Diable tue, quel que soit l'ordre des réponses
+        Given le conteur choisit la composition "imp", "poisoner", "monk", "soldier", "mayor"
+        And "Conteur" a lancé la partie
+        And toutes les cartes sont choisies
+        And le conteur termine la nuit sans mort
+        And le conteur termine le jour
+        Then la nuit attend 3 joueurs
+        When le rôle "imp" désigne le rôle "mayor"
+        And le rôle "monk" désigne le rôle "soldier"
+        Then la nuit attend 1 joueur
+        When le rôle "poisoner" désigne le rôle "soldier"
+        Then la nuit est résolue avec la mort du rôle "mayor"
+
+    Scenario: Le Moine protège la cible du Diable
+        Given le conteur choisit la composition "imp", "poisoner", "monk", "soldier", "mayor"
+        And "Conteur" a lancé la partie
+        And toutes les cartes sont choisies
+        And le conteur termine la nuit sans mort
+        And le conteur termine le jour
+        When le rôle "poisoner" désigne le rôle "imp"
+        And le rôle "monk" désigne le rôle "mayor"
+        And le rôle "imp" désigne le rôle "mayor"
+        Then la nuit est résolue sans mort
+
+    Scenario: Le Moine empoisonné ne protège pas
+        Given le conteur choisit la composition "imp", "poisoner", "monk", "soldier", "mayor"
+        And "Conteur" a lancé la partie
+        And toutes les cartes sont choisies
+        And le conteur termine la nuit sans mort
+        And le conteur termine le jour
+        When le rôle "monk" désigne le rôle "mayor"
+        And le rôle "imp" désigne le rôle "mayor"
+        And le rôle "poisoner" désigne le rôle "monk"
+        Then la nuit est résolue avec la mort du rôle "mayor"
+
+    Scenario: Le Soldat ne meurt pas
+        Given le conteur choisit la composition "imp", "poisoner", "monk", "soldier", "mayor"
+        And "Conteur" a lancé la partie
+        And toutes les cartes sont choisies
+        And le conteur termine la nuit sans mort
+        And le conteur termine le jour
+        When le rôle "poisoner" désigne le rôle "mayor"
+        And le rôle "monk" désigne le rôle "mayor"
+        And le rôle "imp" désigne le rôle "soldier"
+        Then la nuit est résolue sans mort
+
+    Scenario: Le Diable qui se tue passe la main à un Sbire
+        Given le conteur choisit la composition "imp", "poisoner", "monk", "soldier", "mayor"
+        And "Conteur" a lancé la partie
+        And toutes les cartes sont choisies
+        And le conteur termine la nuit sans mort
+        And le conteur termine le jour
+        When le rôle "poisoner" désigne le rôle "mayor"
+        And le rôle "monk" désigne le rôle "mayor"
+        And le rôle "imp" désigne le rôle "imp"
+        Then le rôle "imp" est passé au joueur qui était "poisoner"

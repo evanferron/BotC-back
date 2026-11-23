@@ -3,6 +3,7 @@
 //! Tout est public (les mains se lèvent à la table) : une seule vue pour tous les membres.
 //! La Vierge et le Maire sont appliqués automatiquement (voir `rules`).
 
+use crate::modules::game::tokens::is_impaired;
 use std::collections::HashMap;
 
 use diesel_async::{AsyncConnection, AsyncPgConnection};
@@ -298,6 +299,8 @@ pub async fn nominate(
         .await?;
 
         let roles = load_roles(conn, &game.script_id).await?;
+        // Vierge empoisonnée ou ivre : sa capacité ne se déclenche pas
+        let nominee_impaired = is_impaired(conn, nominee.id).await?;
         let check = VirginCheck {
             nominee_role_id: nominee.role_id.as_deref(),
             nominee_alive: nominee.is_alive,
@@ -309,7 +312,7 @@ pub async fn nominate(
                 .or(nominator.role_id.as_deref())
                 .and_then(|role| roles.get(role))
                 .map(|role| role.character_type),
-            suppressed: payload.suppress_abilities,
+            suppressed: payload.suppress_abilities || nominee_impaired,
         };
         if !virgin_triggers(&check) {
             return Ok(NominateResponse {
@@ -569,11 +572,16 @@ pub async fn end_day(
         let mayor = alive
             .values()
             .find(|p| p.role_id.as_deref() == Some(MAYOR_ROLE_ID));
+        // Maire empoisonné ou ivre : pas de victoire
+        let mayor_impaired = match mayor {
+            Some(p) => is_impaired(conn, p.id).await?,
+            None => false,
+        };
         if mayor_wins(
             alive.len(),
             executed_player_id.is_some(),
             mayor.is_some(),
-            suppress_abilities,
+            suppress_abilities || mayor_impaired,
         ) {
             let winner = mayor
                 .and_then(|p| p.current_alignment)

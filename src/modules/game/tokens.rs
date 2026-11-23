@@ -102,6 +102,17 @@ pub(crate) async fn tokens_of(
     Ok(kinds)
 }
 
+/// Vrai si le joueur est empoisonné ou ivre : ses capacités automatiques ne s'appliquent pas.
+pub(crate) async fn is_impaired(
+    conn: &mut AsyncPgConnection,
+    player_id: Uuid,
+) -> Result<bool, ApiError> {
+    Ok(tokens_of(conn, player_id)
+        .await?
+        .into_iter()
+        .any(TokenKind::impairs_ability))
+}
+
 /// Remplace les jetons d'un joueur : retire ceux qui manquent, pose les nouveaux.
 pub(crate) async fn set_tokens(
     conn: &mut AsyncPgConnection,
@@ -137,6 +148,47 @@ pub(crate) async fn set_tokens(
         PlayerTokenRepository::create_many(conn, new_tokens).await?;
     }
     Ok(())
+}
+
+/// Pose un statut qui n'appartient qu'à un joueur à la fois (le poison de l'Empoisonneur, la
+/// protection du Moine) : le retire à tous, puis le pose sur `target` s'il y en a un.
+pub(crate) async fn place_exclusive(
+    conn: &mut AsyncPgConnection,
+    game_id: Uuid,
+    kind: TokenKind,
+    target: Option<Uuid>,
+) -> Result<(), ApiError> {
+    PlayerTokenRepository::deactivate_for_game(conn, game_id, &[kind.as_db_str()]).await?;
+    if let Some(player_id) = target {
+        PlayerTokenRepository::create_many(
+            conn,
+            vec![NewPlayerToken {
+                game_id,
+                target_player_id: player_id,
+                token_name: kind.as_db_str().to_string(),
+            }],
+        )
+        .await?;
+    }
+    Ok(())
+}
+
+/// À la tombée de la nuit : retire le poison et la protection de la veille. Renvoie le nombre de
+/// jetons retirés.
+pub(crate) async fn expire_at_dusk(
+    conn: &mut AsyncPgConnection,
+    game_id: Uuid,
+) -> Result<usize, ApiError> {
+    let names: Vec<&str> = TokenKind::ALL
+        .into_iter()
+        .filter(|k| k.expires_at_dusk())
+        .map(TokenKind::as_db_str)
+        .collect();
+    Ok(
+        PlayerTokenRepository::deactivate_for_game(conn, game_id, &names)
+            .await?
+            .len(),
+    )
 }
 
 #[cfg(test)]

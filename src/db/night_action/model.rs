@@ -35,6 +35,8 @@ pub struct NightAction {
     pub storyteller_note: Option<String>,
     pub created_at: DateTime<Utc>,
     pub resolved_at: Option<DateTime<Utc>>,
+    /// Étape traitée par la nuit automatique : effets appliqués, information envoyée.
+    pub effects_applied: bool,
 }
 
 /// Modèle pour les insertions (INSERT INTO). `status` vaut `PENDING` par défaut en DB.
@@ -64,6 +66,7 @@ pub struct NightActionChangeset {
     pub target_role_id: Option<Option<String>>,
     pub storyteller_note: Option<Option<String>>,
     pub resolved_at: Option<Option<DateTime<Utc>>>,
+    pub effects_applied: Option<bool>,
 }
 
 /// Statut d'une action de nuit ou de jour (enum PostgreSQL `action_status`, partagé avec `day_actions`).
