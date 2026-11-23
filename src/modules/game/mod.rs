@@ -15,6 +15,7 @@ pub mod handler;
 pub mod night;
 pub mod params;
 pub mod service;
+pub mod tokens;
 
 /// Routes des parties (authentifiées via l'extracteur `AuthUser`), plus celles de la nuit et du jour.
 /// Le chemin et la méthode de chaque route sont ceux déclarés dans `#[utoipa::path]`.

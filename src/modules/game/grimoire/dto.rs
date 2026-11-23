@@ -6,6 +6,7 @@ use validator::Validate;
 
 use crate::db::role::model::Alignment;
 use crate::modules::game::dto::RoleSummary;
+use crate::modules::game::tokens::TokenKind;
 
 /// Longueur maximale de la note privée du conteur.
 pub const NOTE_MAX_LENGTH: usize = 500;
@@ -36,6 +37,8 @@ pub struct GrimoirePlayerResponse {
     pub registered_role: Option<RoleSummary>,
     pub alignment: Option<Alignment>,
     pub note: Option<String>,
+    /// Statuts posés par le conteur (empoisonné, protégé…).
+    pub tokens: Vec<TokenKind>,
     pub joined_at: DateTime<Utc>,
 }
 
@@ -62,6 +65,8 @@ pub struct UpdatePlayerStateRequest {
     #[serde(default, deserialize_with = "present")]
     #[schema(value_type = Option<String>)]
     pub note: Option<Option<String>>,
+    /// Statuts : la liste complète remplace les statuts actuels (`[]` les retire tous).
+    pub tokens: Option<Vec<TokenKind>>,
 }
 
 /// Nouvel ordre de la table : tous les joueurs de la partie, chacun une fois, dans le sens des

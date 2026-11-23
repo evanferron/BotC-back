@@ -140,3 +140,88 @@ async fn then_grimoire_order(world: &mut ApiWorld, list: String) {
         .collect();
     assert_eq!(actual, pseudos(&list).collect::<Vec<_>>());
 }
+
+/// `"Poisoned, Protected"` → `["Poisoned", "Protected"]` ; `""` → aucun.
+fn token_list(list: &str) -> Vec<String> {
+    list.split(',')
+        .map(|t| t.trim().to_string())
+        .filter(|t| !t.is_empty())
+        .collect()
+}
+
+#[given(expr = "le conteur pose les statuts {string} sur {string}")]
+#[when(expr = "le conteur pose les statuts {string} sur {string}")]
+async fn when_set_tokens(world: &mut ApiWorld, list: String, pseudo: String) {
+    let payload = serde_json::json!({ "tokens": token_list(&list) });
+    world.correct("Conteur", &pseudo, payload).await;
+    assert!(
+        world.status == 200 || world.status >= 400,
+        "body : {}",
+        world.body
+    );
+}
+
+#[then(expr = "le grimoire donne les statuts {string} à {string}")]
+async fn then_tokens(world: &mut ApiWorld, list: String, pseudo: String) {
+    let uri = format!("/api/games/{}/grimoire", world.game_id());
+    world.send_as("GET", &uri, Some("Conteur"), None).await;
+    let player = world
+        .body
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["pseudo"] == pseudo.as_str())
+        .expect("joueur introuvable")
+        .clone();
+    let actual: Vec<String> = player["tokens"]
+        .as_array()
+        .expect("statuts attendus")
+        .iter()
+        .map(|t| t.as_str().unwrap().to_string())
+        .collect();
+    let mut expected = token_list(&list);
+    expected.sort_by_key(|t| {
+        ["Poisoned", "Drunk", "Protected", "RedHerring", "Marked"]
+            .iter()
+            .position(|k| k == t)
+    });
+    assert_eq!(actual, expected);
+}
+
+#[then("aucun joueur n'expose de statut")]
+async fn then_no_tokens_for_players(world: &mut ApiWorld) {
+    let uri = format!("/api/games/{}/players", world.game_id());
+    world.send_as("GET", &uri, Some("Alice"), None).await;
+    assert!(
+        !world.body.to_string().contains("tokens"),
+        "body : {}",
+        world.body
+    );
+}
+
+/// Nombre de joueurs portant ce statut, et leur camp.
+async fn holders(world: &mut ApiWorld, token: &str) -> Vec<serde_json::Value> {
+    let uri = format!("/api/games/{}/grimoire", world.game_id());
+    world.send_as("GET", &uri, Some("Conteur"), None).await;
+    world
+        .body
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|p| p["tokens"].as_array().unwrap().iter().any(|t| t == token))
+        .cloned()
+        .collect()
+}
+
+#[then(expr = "un seul joueur du bon camp porte le statut {string}")]
+async fn then_one_good_holder(world: &mut ApiWorld, token: String) {
+    let holders = holders(world, &token).await;
+    assert_eq!(holders.len(), 1, "porteurs : {holders:?}");
+    assert_eq!(holders[0]["alignment"], "Good");
+}
+
+#[then(expr = "personne ne porte le statut {string}")]
+async fn then_no_holder(world: &mut ApiWorld, token: String) {
+    let holders = holders(world, &token).await;
+    assert!(holders.is_empty(), "porteurs : {holders:?}");
+}

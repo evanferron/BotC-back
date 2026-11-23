@@ -22,6 +22,7 @@ use crate::modules::game::grimoire::dto::{
 use crate::modules::game::service::{
     game_not_found, load_roles, log_event, log_public_event, require_storyteller,
 };
+use crate::modules::game::tokens::{TokenKind, set_tokens, tokens_by_player, tokens_of};
 
 /// Phases où les rôles sont attribués et la partie en cours.
 fn is_correctable(status: GameStatus) -> bool {
@@ -43,6 +44,7 @@ fn to_response(
     roles: &HashMap<String, Role>,
     player: GamePlayer,
     pseudo: String,
+    tokens: Vec<TokenKind>,
 ) -> GrimoirePlayerResponse {
     GrimoirePlayerResponse {
         id: player.id,
@@ -56,6 +58,7 @@ fn to_response(
         registered_role: summary(roles, player.registered_role_id.as_deref()),
         alignment: player.current_alignment,
         note: player.storyteller_note,
+        tokens,
         joined_at: player.joined_at,
     }
 }
@@ -79,11 +82,23 @@ pub async fn get_grimoire(
         .await?
         .ok_or_else(game_not_found)?;
     require_storyteller(conn, &game, user_id, "read the grimoire").await?;
+    grimoire_rows(conn, &game).await
+}
+
+/// Tous les joueurs avec leur état complet et leurs statuts, dans l'ordre de la table.
+async fn grimoire_rows(
+    conn: &mut AsyncPgConnection,
+    game: &Game,
+) -> Result<Vec<GrimoirePlayerResponse>, ApiError> {
     let roles = load_roles(conn, &game.script_id).await?;
     let players = GamePlayerRepository::find_by_game_with_pseudo(conn, game.id).await?;
+    let mut tokens = tokens_by_player(conn, game.id).await?;
     Ok(players
         .into_iter()
-        .map(|(player, pseudo)| to_response(&roles, player, pseudo))
+        .map(|(player, pseudo)| {
+            let player_tokens = tokens.remove(&player.id).unwrap_or_default();
+            to_response(&roles, player, pseudo, player_tokens)
+        })
         .collect())
 }
 
@@ -145,7 +160,18 @@ pub async fn update_player_state(
             storyteller_note: note,
             ..Default::default()
         };
-        let is_empty = changeset.is_alive.is_none()
+        let tokens_before = tokens_of(conn, player.id).await?;
+        let tokens_after = match &payload.tokens {
+            Some(wanted) => {
+                let mut wanted = wanted.clone();
+                wanted.sort();
+                wanted.dedup();
+                wanted
+            }
+            None => tokens_before.clone(),
+        };
+        let is_empty = tokens_after == tokens_before
+            && changeset.is_alive.is_none()
             && changeset.has_ghost_vote.is_none()
             && changeset.role_id.is_none()
             && changeset.shown_role_id.is_none()
@@ -153,12 +179,33 @@ pub async fn update_player_state(
             && changeset.current_alignment.is_none()
             && changeset.storyteller_note.is_none();
         if is_empty {
-            return Ok(to_response(&roles, player, pseudo));
+            return Ok(to_response(&roles, player, pseudo, tokens_before));
         }
 
-        let updated = GamePlayerRepository::update(conn, player.id, changeset).await?;
-        log_correction(conn, &game, user_id, &player, &updated).await?;
-        Ok(to_response(&roles, updated, pseudo))
+        if tokens_after != tokens_before {
+            set_tokens(conn, game.id, player.id, &tokens_after).await?;
+        }
+        let has_player_change = changeset.is_alive.is_some()
+            || changeset.has_ghost_vote.is_some()
+            || changeset.role_id.is_some()
+            || changeset.shown_role_id.is_some()
+            || changeset.registered_role_id.is_some()
+            || changeset.current_alignment.is_some()
+            || changeset.storyteller_note.is_some();
+        let updated = if has_player_change {
+            GamePlayerRepository::update(conn, player.id, changeset).await?
+        } else {
+            player.clone()
+        };
+        log_correction(
+            conn,
+            &game,
+            user_id,
+            (&player, &tokens_before),
+            (&updated, &tokens_after),
+        )
+        .await?;
+        Ok(to_response(&roles, updated, pseudo, tokens_after))
     })
     .await
 }
@@ -233,14 +280,7 @@ pub async fn reorder_seats(
         )
         .await?;
 
-        let roles = load_roles(conn, &game.script_id).await?;
-        Ok(
-            GamePlayerRepository::find_by_game_with_pseudo(conn, game.id)
-                .await?
-                .into_iter()
-                .map(|(player, pseudo)| to_response(&roles, player, pseudo))
-                .collect(),
-        )
+        grimoire_rows(conn, &game).await
     })
     .await
 }
@@ -250,8 +290,8 @@ async fn log_correction(
     conn: &mut AsyncPgConnection,
     game: &Game,
     user_id: Uuid,
-    before: &GamePlayer,
-    after: &GamePlayer,
+    (before, tokens_before): (&GamePlayer, &[TokenKind]),
+    (after, tokens_after): (&GamePlayer, &[TokenKind]),
 ) -> Result<(), ApiError> {
     log_event(
         conn,
@@ -262,8 +302,8 @@ async fn log_correction(
         user_id,
         serde_json::json!({
             "player_id": after.id,
-            "before": snapshot(before),
-            "after": snapshot(after),
+            "before": snapshot(before, tokens_before),
+            "after": snapshot(after, tokens_after),
         }),
     )
     .await?;
@@ -285,7 +325,7 @@ async fn log_correction(
     Ok(())
 }
 
-fn snapshot(player: &GamePlayer) -> serde_json::Value {
+fn snapshot(player: &GamePlayer, tokens: &[TokenKind]) -> serde_json::Value {
     serde_json::json!({
         "is_alive": player.is_alive,
         "has_ghost_vote": player.has_ghost_vote,
@@ -294,5 +334,6 @@ fn snapshot(player: &GamePlayer) -> serde_json::Value {
         "registered_role_id": player.registered_role_id,
         "alignment": player.current_alignment,
         "note": player.storyteller_note,
+        "tokens": tokens,
     })
 }

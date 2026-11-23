@@ -138,3 +138,25 @@ Feature: Grimoire et corrections du conteur
         Given le conteur termine la partie : victoire "Good"
         When le conteur place la table dans l'ordre "Bruno", "Alice", "Emilie", "Chloe", "David"
         Then le statut de la réponse est 409
+
+
+    # ============================================================================
+    # Statuts du conteur
+    # ============================================================================
+
+    Scenario: Le conteur pose puis retire des statuts
+        When le conteur pose les statuts "Poisoned, Protected" sur "Alice"
+        Then le statut de la réponse est 200
+        And le grimoire donne les statuts "Poisoned, Protected" à "Alice"
+        When le conteur pose les statuts "Protected" sur "Alice"
+        Then le grimoire donne les statuts "Protected" à "Alice"
+        When le conteur pose les statuts "" sur "Alice"
+        Then le grimoire donne les statuts "" à "Alice"
+
+    Scenario: Les statuts restent secrets
+        Given le conteur pose les statuts "Poisoned" sur "Alice"
+        Then aucun joueur n'expose de statut
+
+    Scenario: Un statut inconnu est refusé
+        When le conteur pose les statuts "Cursed" sur "Alice"
+        Then le statut de la réponse est 422
