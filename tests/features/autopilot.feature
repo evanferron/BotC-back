@@ -78,3 +78,20 @@ Feature: Nuit automatique
         And le rôle "monk" désigne le rôle "mayor"
         And le rôle "imp" désigne le rôle "imp"
         Then le rôle "imp" est passé au joueur qui était "poisoner"
+
+    Scenario: Une mort annulée n'est plus proposée
+        Given le conteur choisit la composition "imp", "poisoner", "monk", "soldier", "mayor"
+        And "Conteur" a lancé la partie
+        And toutes les cartes sont choisies
+        And le conteur termine la nuit sans mort
+        And le conteur termine le jour
+        When le conteur choisit à la place du rôle "poisoner" le rôle "soldier"
+        And le rôle "monk" désigne le rôle "poisoner"
+        And le rôle "imp" désigne le rôle "soldier"
+        Then la nuit est résolue avec la mort du rôle "soldier"
+        # Le conteur annule sa décision pour l'Empoisonneur : la nuit repart d'avant, Diable compris
+        When le conteur annule la dernière action
+        And le conteur choisit à la place du rôle "poisoner" le rôle "mayor"
+        And le conteur choisit à la place du rôle "imp" le rôle "monk"
+        And le rôle "monk" désigne le rôle "soldier"
+        Then la nuit est résolue avec la mort du rôle "monk"

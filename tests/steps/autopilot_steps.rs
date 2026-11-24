@@ -114,3 +114,34 @@ async fn then_demon_passed(world: &mut ApiWorld, new_role: String, old_role: Str
         "le {old_role} existe encore"
     );
 }
+
+#[when(expr = "le conteur choisit à la place du rôle {string} le rôle {string}")]
+async fn when_storyteller_chooses_for(
+    world: &mut ApiWorld,
+    actor_role: String,
+    target_role: String,
+) {
+    let target = world.holder(&target_role).await;
+    let target_id = world.player_id(&target);
+    let night = world.night_state().await;
+    let step_id = night["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["action_type"] == actor_role.as_str())
+        .and_then(|s| s["id"].as_str())
+        .expect("étape introuvable")
+        .to_string();
+    let uri = format!(
+        "/api/games/{}/night/steps/{step_id}/resolve",
+        world.game_id()
+    );
+    let payload = serde_json::json!({
+        "decision": "Modified",
+        "choice": { "target_id": target_id },
+    });
+    world
+        .send_as("POST", &uri, Some("Conteur"), Some(payload))
+        .await;
+    assert_eq!(world.status, 204, "body : {}", world.body);
+}

@@ -62,12 +62,14 @@ pub struct NightProgress {
     pub waiting_count: usize,
 }
 
+/// Événements de la manche, hors ceux défaits par une annulation (une mort annulée ne doit plus
+/// être proposée).
 async fn round_events(
     conn: &mut AsyncPgConnection,
     game: &Game,
     event_type: &str,
 ) -> Result<Vec<serde_json::Value>, ApiError> {
-    Ok(GameEventRepository::find_by_game(conn, game.id)
+    Ok(GameEventRepository::find_active_by_game(conn, game.id)
         .await?
         .into_iter()
         .filter(|e| e.round_number == game.current_round && e.event_type == event_type)
@@ -500,7 +502,7 @@ async fn executions_of_last_day(
     conn: &mut AsyncPgConnection,
     game: &Game,
 ) -> Result<Vec<serde_json::Value>, ApiError> {
-    Ok(GameEventRepository::find_by_game(conn, game.id)
+    Ok(GameEventRepository::find_active_by_game(conn, game.id)
         .await?
         .into_iter()
         .filter(|e| e.round_number == game.current_round - 1 && e.event_type == "player_executed")
