@@ -73,6 +73,15 @@ questions ouvertes) et `docs/PLAN.md` (plan d'implémentation ; sa section « Mi
   transaction et verrouille la ligne `games` (`find_by_id_for_update`) avant toute lecture.
 - **`seed`** (`src/seed/`) dépend de `common` et `db` ; il est utilisé par `app`, `bin/seed`, les tests et la route
   de développement `POST /games/{id}/dev/fill` (comptes de test). Aucune autre dépendance des modules vers `seed`.
+- **Temps réel** : toute action réussie sur `/games/{id}/…` est signalée à tous les membres, sauf si le
+  service en décide autrement via `modules/realtime/notify` : `concerned_only(user_id)` pour l'action d'un
+  joueur qui ne doit pas faire vibrer toute la table (réponse de nuit, lecture d'un message ; seuls le conteur,
+  l'acteur et les joueurs visés par un événement `PLAYER` sont prévenus, un événement `PUBLIC` rétablit le
+  signal pour tous), `revoke` pour fermer les écrans d'un compte qui perd l'accès, `reconnect` pour un compte
+  qui change de place. `log_event` déclare lui-même le public de chaque événement.
+- **Contraintes de rôle dans les données** : `can_choose_self` (défaut `true`, le Moine `false`) est vérifié
+  par `validate_choice` et exposé au front (`PromptResponse`, `NightStepResponse`). Une nouvelle contrainte de
+  cible suit le même chemin : champ dans `data/scripts/`, colonne `roles`, vérification, exposition.
 - Codes d'erreur du projet : section « Métier » de `error_codes!` (`GAME_NOT_FOUND`, `WRONG_PHASE`,
   `NOT_YOUR_TURN`, `INVALID_STEP_STATE`…). Le front teste le `code`, jamais le message.
 

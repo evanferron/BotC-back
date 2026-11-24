@@ -29,6 +29,8 @@ pub struct Role {
     pub first_night_reminder: Option<String>,
     /// Consigne affichée au conteur les nuits suivantes.
     pub other_night_reminder: Option<String>,
+    /// Le joueur peut se désigner lui-même dans ses choix de nuit (le Moine : non).
+    pub can_choose_self: bool,
 }
 
 /// Modèle pour les insertions (INSERT INTO).
@@ -49,6 +51,7 @@ pub struct NewRole {
     pub day_action: ActionKind,
     pub first_night_reminder: Option<String>,
     pub other_night_reminder: Option<String>,
+    pub can_choose_self: bool,
 }
 
 /// Type de personnage (enum PostgreSQL `character_type`).

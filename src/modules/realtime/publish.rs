@@ -4,6 +4,10 @@
 //! Un seul point de publication plutôt qu'un appel dans chaque service : aucune action ne peut
 //! l'oublier. Seules exceptions, les routes sans id de partie dans le chemin (rejoindre une partie
 //! par son code) : elles publient elles-mêmes.
+//!
+//! Le signal va à tous les membres, sauf si les services en ont décidé autrement pendant la requête
+//! ([`super::notify`]) : action d'un joueur qui ne regarde que les personnes concernées, écrans à
+//! fermer (joueur exclu) ou à reconnecter (nouveau conteur).
 
 use axum::extract::{Request, State};
 use axum::http::Method;
@@ -12,6 +16,7 @@ use axum::response::Response;
 use uuid::Uuid;
 
 use crate::common::state::AppState;
+use crate::modules::realtime::notify;
 
 pub async fn publish_game_changes(
     State(state): State<AppState>,
@@ -23,11 +28,18 @@ pub async fn publish_game_changes(
     } else {
         None
     };
-    let response = next.run(request).await;
-    if let Some(game_id) = game_id
-        && response.status().is_success()
-    {
-        state.realtime.publish(game_id);
+    let (response, pending) = notify::collect(next.run(request)).await;
+    if !response.status().is_success() {
+        return response;
+    }
+    for (game, user) in pending.revoked() {
+        state.realtime.revoke(game, user);
+    }
+    for &(game, user) in pending.reconnect() {
+        state.realtime.reconnect(game, user);
+    }
+    if let Some(game_id) = game_id {
+        state.realtime.publish_to(game_id, pending.audience());
     }
     response
 }

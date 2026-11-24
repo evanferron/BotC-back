@@ -80,6 +80,7 @@ pub async fn update(
         (status = 401, body = ErrorResponse),
         (status = 403, body = ErrorResponse),
         (status = 404, body = ErrorResponse),
+        (status = 409, description = "Partie non terminée (ACCOUNT_IN_ACTIVE_GAME)", body = ErrorResponse),
     )
 )]
 pub async fn delete(

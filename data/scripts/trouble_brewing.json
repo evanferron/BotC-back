@@ -79,7 +79,8 @@
       "ability": "Chaque nuit sauf la première, vous protégez un autre joueur du Démon jusqu'à l'aube.",
       "other_night_order": 20,
       "other_night_action": "ChooseOnePlayer",
-      "other_night_reminder": "Le joueur choisi (pas le Moine lui-même) est protégé du Démon cette nuit."
+      "other_night_reminder": "Le joueur choisi (pas le Moine lui-même) est protégé du Démon cette nuit.",
+      "can_choose_self": false
     },
     {
       "id": "ravenkeeper",

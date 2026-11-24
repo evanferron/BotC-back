@@ -70,6 +70,13 @@ pub struct RoleData {
     pub first_night_reminder: Option<String>,
     #[serde(default)]
     pub other_night_reminder: Option<String>,
+    /// Le joueur peut se désigner lui-même dans ses choix ; absent = oui (le Moine : `false`).
+    #[serde(default = "yes")]
+    pub can_choose_self: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 fn no_action() -> ActionKind {
@@ -100,6 +107,7 @@ impl RoleData {
             day_action: self.day_action,
             first_night_reminder: self.first_night_reminder.clone(),
             other_night_reminder: self.other_night_reminder.clone(),
+            can_choose_self: self.can_choose_self,
         }
     }
 }
@@ -293,6 +301,7 @@ async fn seed_script(
             roles::day_action.eq(excluded(roles::day_action)),
             roles::first_night_reminder.eq(excluded(roles::first_night_reminder)),
             roles::other_night_reminder.eq(excluded(roles::other_night_reminder)),
+            roles::can_choose_self.eq(excluded(roles::can_choose_self)),
         ))
         .execute(conn)
         .await

@@ -9,6 +9,7 @@ use crate::db::game_event::model::{EventAudience, NewGameEvent};
 use crate::db::game_event::repository::GameEventRepository;
 use crate::db::repository::prelude::*;
 use crate::modules::game::table::service::remove_from_table;
+use crate::modules::realtime::notify;
 use std::collections::HashMap;
 
 use crate::db::composition_template::repository::CompositionTemplateRepository;
@@ -96,7 +97,9 @@ pub(crate) async fn require_storyteller(
 // ---------------------------------------------------------------------------
 
 /// Ajoute un événement au journal de la partie.
-/// À appeler dans la transaction de l'action, après le verrou sur la partie.
+/// À appeler dans la transaction de l'action, après le verrou sur la partie. Son public décide
+/// aussi qui reçoit le signal temps réel d'une action restreinte aux personnes concernées
+/// (`realtime::notify`).
 pub(crate) async fn log_event(
     conn: &mut AsyncPgConnection,
     game: &Game,
@@ -106,6 +109,7 @@ pub(crate) async fn log_event(
     actor_user_id: Uuid,
     payload: serde_json::Value,
 ) -> Result<(), ApiError> {
+    notify::event_logged(audience, player_id);
     let seq = GameEventRepository::next_seq(conn, game.id).await?;
     GameEventRepository::create(
         conn,

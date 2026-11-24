@@ -3962,6 +3962,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Partie non terminée (ACCOUNT_IN_ACTIVE_GAME)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -4493,6 +4503,7 @@
           "USER_NOT_FOUND",
           "PSEUDO_ALREADY_USED",
           "INVALID_CURRENT_PASSWORD",
+          "ACCOUNT_IN_ACTIVE_GAME",
           "SCRIPT_NOT_FOUND",
           "GAME_NOT_FOUND",
           "ROOM_CODE_NOT_FOUND",
@@ -5055,7 +5066,8 @@
           "step_order",
           "action_type",
           "action_kind",
-          "status"
+          "status",
+          "can_choose_self"
         ],
         "properties": {
           "action_kind": {
@@ -5075,6 +5087,10 @@
                 "type": "null"
               }
             ]
+          },
+          "can_choose_self": {
+            "type": "boolean",
+            "description": "Le joueur de l'étape peut se désigner lui-même (le Moine : non), y compris quand le conteur\nchoisit à sa place."
           },
           "id": {
             "type": "string",
@@ -5511,11 +5527,16 @@
         "description": "Demande en cours pour le joueur. Ne révèle ni le rôle ni la place de l'étape dans la nuit.",
         "required": [
           "step_id",
-          "action_kind"
+          "action_kind",
+          "can_choose_self"
         ],
         "properties": {
           "action_kind": {
             "$ref": "#/components/schemas/ActionKind"
+          },
+          "can_choose_self": {
+            "type": "boolean",
+            "description": "Le joueur peut se désigner lui-même (le Moine : non) : l'écran grise sa propre ligne."
           },
           "step_id": {
             "type": "string",

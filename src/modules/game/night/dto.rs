@@ -42,6 +42,9 @@ pub struct NightStepResponse {
     pub second_target_id: Option<Uuid>,
     pub target_role_id: Option<String>,
     pub storyteller_note: Option<String>,
+    /// Le joueur de l'étape peut se désigner lui-même (le Moine : non), y compris quand le conteur
+    /// choisit à sa place.
+    pub can_choose_self: bool,
 }
 
 /// Réponse de `GET /games/{id}/night` : la nuit en cours ou la dernière nuit jouée.
@@ -130,6 +133,8 @@ pub struct EndNightResponse {
 pub struct PromptResponse {
     pub step_id: Uuid,
     pub action_kind: ActionKind,
+    /// Le joueur peut se désigner lui-même (le Moine : non) : l'écran grise sa propre ligne.
+    pub can_choose_self: bool,
 }
 
 /// Réponse de `GET /games/{id}/night/prompt` : même forme pour tous les joueurs.

@@ -3,6 +3,7 @@
 
 use crate::modules::game::end::service::finish_if_over;
 use crate::modules::game::undo::take_snapshot;
+use crate::modules::realtime::notify;
 use std::collections::HashMap;
 
 use diesel_async::{AsyncConnection, AsyncPgConnection};
@@ -120,8 +121,37 @@ fn ensure_role_in_script(roles: &HashMap<String, Role>, id: &str) -> Result<(), 
 /// Cibles d'une étape : premier joueur, second joueur, rôle.
 type Targets = (Option<Uuid>, Option<Uuid>, Option<String>);
 
-/// Vérifie un choix selon le gabarit de l'étape et renvoie `(cible, seconde cible, rôle)`.
+/// Le rôle de l'étape permet-il à son joueur de se désigner lui-même ? (le Moine : non).
+/// Vaut pour le rôle de l'étape, celui que le joueur croit avoir : l'Ivrogne qui se croit Moine
+/// suit la même règle.
+pub(crate) fn can_choose_self(step: &NightAction, roles: &HashMap<String, Role>) -> bool {
+    step.role_id
+        .as_ref()
+        .and_then(|id| roles.get(id))
+        .is_none_or(|role| role.can_choose_self)
+}
+
+/// Vérifie un choix selon le gabarit et le rôle de l'étape, et renvoie
+/// `(cible, seconde cible, rôle)`.
 fn validate_choice(
+    step: &NightAction,
+    choice: &StepChoice,
+    players: &[GamePlayer],
+    roles: &HashMap<String, Role>,
+) -> Result<Targets, ApiError> {
+    let targets = validate_shape(step.action_kind, choice, players, roles)?;
+    if let Some(actor) = step.actor_id
+        && !can_choose_self(step, roles)
+        && (targets.0 == Some(actor) || targets.1 == Some(actor))
+    {
+        return Err(ApiError::new(ErrorCode::BadRequest)
+            .with_detail("This role cannot choose its own player"));
+    }
+    Ok(targets)
+}
+
+/// Vérifie la forme d'un choix selon le gabarit de l'étape.
+fn validate_shape(
     kind: ActionKind,
     choice: &StepChoice,
     players: &[GamePlayer],
@@ -276,6 +306,7 @@ pub async fn get_night(
                     believes_role: step.role_id.is_some() && player.role_id != step.role_id,
                 });
             NightStepResponse {
+                can_choose_self: can_choose_self(&step, &roles),
                 id: step.id,
                 step_order: step.step_order,
                 action_type: step.action_type,
@@ -518,8 +549,7 @@ pub async fn resolve_step(
                 })?;
                 let players = GamePlayerRepository::find_by_game(conn, game.id).await?;
                 let roles = load_roles(conn, &game.script_id).await?;
-                let (target, second, role) =
-                    validate_choice(step.action_kind, choice, &players, &roles)?;
+                let (target, second, role) = validate_choice(&step, choice, &players, &roles)?;
                 log_event(
                     conn,
                     &game,
@@ -818,15 +848,22 @@ pub async fn get_prompt(
     id: Uuid,
 ) -> Result<NightPromptResponse, ApiError> {
     let (game, player) = load_game_as_player(conn, id, user_id, false).await?;
-    let prompt = if is_night(game.status) {
+    let step = if is_night(game.status) {
         NightActionRepository::find_waiting_for_actor(conn, game.id, game.current_round, player.id)
             .await?
-            .map(|step| PromptResponse {
-                step_id: step.id,
-                action_kind: step.action_kind,
-            })
     } else {
         None
+    };
+    let prompt = match step {
+        Some(step) => {
+            let roles = load_roles(conn, &game.script_id).await?;
+            Some(PromptResponse {
+                step_id: step.id,
+                action_kind: step.action_kind,
+                can_choose_self: can_choose_self(&step, &roles),
+            })
+        }
+        None => None,
     };
     Ok(NightPromptResponse { prompt })
 }
@@ -838,6 +875,9 @@ pub async fn respond(
     id: Uuid,
     choice: StepChoice,
 ) -> Result<(), ApiError> {
+    // Un joueur qui répond la nuit ne fait pas vibrer toute la table : seuls le conteur et les
+    // joueurs que sa réponse touche (information envoyée, demande ouverte) sont prévenus
+    notify::concerned_only(user_id);
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let (game, player) = load_game_as_player(conn, id, user_id, true).await?;
         if !is_night(game.status) {
@@ -856,7 +896,7 @@ pub async fn respond(
 
         let players = GamePlayerRepository::find_by_game(conn, game.id).await?;
         let roles = load_roles(conn, &game.script_id).await?;
-        let (target, second, role) = validate_choice(step.action_kind, &choice, &players, &roles)?;
+        let (target, second, role) = validate_choice(&step, &choice, &players, &roles)?;
 
         NightActionRepository::update(
             conn,
@@ -1024,6 +1064,9 @@ pub async fn read_message(
     id: Uuid,
     message_id: Uuid,
 ) -> Result<(), ApiError> {
+    // Lire un message n'intéresse que son destinataire et le conteur : le signaler à la table
+    // révélerait qui reçoit des informations
+    notify::concerned_only(user_id);
     let (_, player) = load_game_as_player(conn, id, user_id, false).await?;
     let message = PlayerMessageRepository::find_by_id(conn, message_id)
         .await?

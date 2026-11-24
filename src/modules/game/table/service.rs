@@ -11,6 +11,7 @@ use crate::db::game_player::model::{GamePlayer, GamePlayerChangeset};
 use crate::db::game_player::repository::GamePlayerRepository;
 use crate::db::repository::prelude::*;
 use crate::modules::game::service::{game_not_found, log_public_event, require_storyteller};
+use crate::modules::realtime::notify;
 
 /// Raison affichée quand le conteur ferme la table.
 pub const CLOSED_REASON: &str = "Table fermée par le conteur";
@@ -86,6 +87,9 @@ pub async fn transfer_storyteller(
             ..Default::default()
         };
         let game = GameRepository::update(conn, game.id, changeset).await?;
+        // L'ancien conteur perd l'accès ; le nouveau garde ses écrans, mais en tant que conteur
+        notify::revoke(game.id, user_id);
+        notify::reconnect(game.id, player.user_id);
         log_public_event(
             conn,
             &game,
@@ -149,6 +153,8 @@ pub(crate) async fn remove_from_table(
             return Err(ApiError::new(ErrorCode::WrongPhase).with_detail("The game is over"));
         }
     }
+    // Ses écrans ouverts se ferment : il n'est plus membre de la partie
+    notify::revoke(game.id, player.user_id);
     log_public_event(
         conn,
         game,

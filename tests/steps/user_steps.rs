@@ -64,6 +64,21 @@ async fn delete_own_account(world: &mut ApiWorld) {
         .await;
 }
 
+/// Un compte supprime le sien (scénarios de partie, où plusieurs comptes sont connectés).
+#[when(expr = "{string} supprime son compte")]
+async fn delete_account_of(world: &mut ApiWorld, pseudo: String) {
+    let id = world.user_id_of(&pseudo).await;
+    let token = world.token_of(&pseudo);
+    world
+        .send(
+            Method::DELETE,
+            &format!("/api/users/{id}"),
+            None,
+            Some(token),
+        )
+        .await;
+}
+
 /// L'utilisateur courant tente de supprimer le compte d'un autre.
 #[when(expr = "je supprime le compte de {string}")]
 async fn delete_other_account(world: &mut ApiWorld, pseudo: String) {

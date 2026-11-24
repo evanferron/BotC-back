@@ -138,6 +138,7 @@ pub(crate) mod tests {
             day_action: ActionKind::None,
             first_night_reminder: None,
             other_night_reminder: None,
+            can_choose_self: true,
         }
     }
 

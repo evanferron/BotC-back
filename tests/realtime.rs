@@ -271,3 +271,121 @@ async fn the_table_sees_when_the_storyteller_connects_and_leaves() {
     let seen = call(&app, Method::GET, &game_uri, Some(&player), Value::Null).await;
     assert_eq!(seen["storyteller_online"], false);
 }
+
+/// Le serveur a fermé la connexion sans message d'erreur (le client se reconnecte de lui-même).
+async fn assert_closed_quietly(ws: &mut Client) {
+    loop {
+        match tokio::time::timeout(Duration::from_secs(5), ws.next())
+            .await
+            .expect("la connexion reste ouverte")
+        {
+            None | Some(Ok(Message::Close(_))) | Some(Err(_)) => return,
+            Some(Ok(Message::Text(text))) => panic!("message inattendu : {text}"),
+            Some(Ok(_)) => {}
+        }
+    }
+}
+
+/// Partie de `storyteller` rejointe par `player` : (id de la partie, id du joueur).
+async fn joined(app: &Router, storyteller: &str, player: &str) -> (String, String) {
+    let (game_id, room_code) = game(app, storyteller).await;
+    let join = json!({ "room_code": room_code });
+    let joined = call(app, Method::POST, "/api/games/join", Some(player), join).await;
+    (game_id, joined["player_id"].as_str().unwrap().to_string())
+}
+
+#[tokio::test]
+async fn a_players_presence_is_only_shown_to_the_storyteller() {
+    let (app, addr) = start().await;
+    let storyteller = account(&app, "conteur").await;
+    let (alice, bruno) = (account(&app, "alice").await, account(&app, "bruno").await);
+    let (game_id, _) = joined(&app, &storyteller, &alice).await;
+    let room_code = call(
+        &app,
+        Method::GET,
+        &format!("/api/games/{game_id}"),
+        Some(&storyteller),
+        Value::Null,
+    )
+    .await["room_code"]
+        .clone();
+    let join = json!({ "room_code": room_code });
+    call(&app, Method::POST, "/api/games/join", Some(&bruno), join).await;
+
+    let mut storyteller_ws = connect(addr, &storyteller, &game_id).await;
+    next(&mut storyteller_ws).await;
+    let mut alice_ws = connect(addr, &alice, &game_id).await;
+    next(&mut alice_ws).await;
+    // Alice en ligne : le conteur le voit
+    assert_eq!(next(&mut storyteller_ws).await["type"], "game_changed");
+
+    // Bruno allume son téléphone : seul le conteur est prévenu, pas Alice
+    let mut bruno_ws = connect(addr, &bruno, &game_id).await;
+    next(&mut bruno_ws).await;
+    assert_eq!(next(&mut storyteller_ws).await["type"], "game_changed");
+    assert_silent(&mut alice_ws).await;
+}
+
+#[tokio::test]
+async fn a_removed_player_loses_the_connection() {
+    let (app, addr) = start().await;
+    let storyteller = account(&app, "conteur").await;
+    let player = account(&app, "joueur").await;
+    let (game_id, player_id) = joined(&app, &storyteller, &player).await;
+
+    let mut ws = connect(addr, &player, &game_id).await;
+    next(&mut ws).await;
+
+    let kick = format!("/api/games/{game_id}/players/{player_id}");
+    call(&app, Method::DELETE, &kick, Some(&storyteller), Value::Null).await;
+    assert_eq!(
+        next(&mut ws).await,
+        json!({ "type": "error", "code": "GAME_NOT_FOUND" })
+    );
+}
+
+#[tokio::test]
+async fn handing_over_the_table_closes_the_old_storytellers_screens() {
+    let (app, addr) = start().await;
+    let storyteller = account(&app, "conteur").await;
+    let player = account(&app, "joueur").await;
+    let (game_id, player_id) = joined(&app, &storyteller, &player).await;
+
+    let mut storyteller_ws = connect(addr, &storyteller, &game_id).await;
+    next(&mut storyteller_ws).await;
+    let mut player_ws = connect(addr, &player, &game_id).await;
+    next(&mut player_ws).await;
+    next(&mut storyteller_ws).await; // présence du joueur
+
+    let handover = json!({ "player_id": player_id });
+    let uri = format!("/api/games/{game_id}/storyteller");
+    call(&app, Method::POST, &uri, Some(&storyteller), handover).await;
+
+    // L'ancien conteur perd l'accès ; le nouveau se reconnecte pour suivre la partie en conteur
+    assert_eq!(
+        next(&mut storyteller_ws).await,
+        json!({ "type": "error", "code": "GAME_NOT_FOUND" })
+    );
+    assert_closed_quietly(&mut player_ws).await;
+    let mut new_storyteller_ws = connect(addr, &player, &game_id).await;
+    assert_eq!(next(&mut new_storyteller_ws).await["type"], "subscribed");
+}
+
+#[tokio::test]
+async fn the_connection_closes_when_the_token_expires() {
+    let state = common::test_state().await;
+    let mut short = state.clone();
+    let mut config = (*state.config).clone();
+    config.jwt.expiration = 2;
+    short.config = std::sync::Arc::new(config);
+    let (app, addr) = start_with(short).await;
+
+    let storyteller = account(&app, "conteur").await;
+    let (game_id, _) = game(&app, &storyteller).await;
+    let mut ws = connect(addr, &storyteller, &game_id).await;
+    assert_eq!(next(&mut ws).await["type"], "subscribed");
+    assert_eq!(
+        next(&mut ws).await,
+        json!({ "type": "error", "code": "TOKEN_EXPIRED" })
+    );
+}

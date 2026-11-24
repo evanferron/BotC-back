@@ -106,3 +106,25 @@ Feature: Table en cours de partie
         Then le statut de la réponse est 409
         And la réponse contient:
             | code | WRONG_PHASE |
+
+
+    # ============================================================================
+    # Suppression de compte
+    # ============================================================================
+
+    Scenario: Un compte engagé dans une partie en cours ne peut pas être supprimé
+        When "Alice" supprime son compte
+        Then le statut de la réponse est 409
+        And la réponse contient:
+            | code | ACCOUNT_IN_ACTIVE_GAME |
+        When "Conteur" supprime son compte
+        Then le statut de la réponse est 409
+        And la réponse contient:
+            | code | ACCOUNT_IN_ACTIVE_GAME |
+
+    Scenario: Une fois la partie terminée, le compte peut être supprimé
+        Given le conteur ferme la table
+        When "Alice" supprime son compte
+        Then le statut de la réponse est 204
+        When "Conteur" supprime son compte
+        Then le statut de la réponse est 204

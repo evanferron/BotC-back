@@ -254,6 +254,7 @@ diesel::table! {
         day_action -> ActionKind,
         first_night_reminder -> Nullable<Text>,
         other_night_reminder -> Nullable<Text>,
+        can_choose_self -> Bool,
     }
 }
 

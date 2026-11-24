@@ -117,6 +117,8 @@ error_codes! {
     UserNotFound         => (NOT_FOUND, "User not found"),
     PseudoAlreadyUsed    => (CONFLICT, "Pseudo is already in use"),
     InvalidCurrentPassword => (FORBIDDEN, "Current password is incorrect"),
+    /// Suppression refusée : le compte est conteur ou joueur d'une partie en cours (ou en lobby).
+    AccountInActiveGame  => (CONFLICT, "Leave or end your unfinished games before deleting your account"),
 
     // --- Métier : scripts ---------------------------------------------------
     ScriptNotFound       => (NOT_FOUND, "Script not found"),
