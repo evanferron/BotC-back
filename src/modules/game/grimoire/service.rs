@@ -61,6 +61,7 @@ fn to_response(
         alignment: player.current_alignment,
         note: player.storyteller_note,
         tokens,
+        has_left: player.left_at.is_some(),
         joined_at: player.joined_at,
     }
 }

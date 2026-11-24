@@ -20,6 +20,11 @@ pub struct GameResponse {
     pub winner: Option<Alignment>,
     /// Raison de la fin, annoncée avec le camp vainqueur.
     pub end_reason: Option<String>,
+    /// Mise en pause par le conteur : rien n'avance jusqu'à la reprise.
+    pub paused: bool,
+    /// Le conteur a un écran ouvert sur la partie (connexion temps réel). Renseigné seulement par
+    /// `GET /games/{id}`, `false` ailleurs.
+    pub storyteller_online: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -36,6 +41,8 @@ impl From<Game> for GameResponse {
             current_round: item.current_round,
             winner: item.winner,
             end_reason: item.end_reason,
+            paused: item.paused_at.is_some(),
+            storyteller_online: false,
             created_at: item.created_at,
             updated_at: item.updated_at,
         }
@@ -87,6 +94,10 @@ pub struct PlayerResponse {
     pub seat_position: Option<i32>,
     pub is_alive: bool,
     pub has_ghost_vote: bool,
+    /// Parti en cours de partie : sa place reste, le conteur agit pour lui.
+    pub has_left: bool,
+    /// A un écran ouvert sur la partie (connexion temps réel).
+    pub is_online: bool,
     pub joined_at: DateTime<Utc>,
 }
 
@@ -99,6 +110,8 @@ impl From<(GamePlayer, String)> for PlayerResponse {
             seat_position: player.seat_position,
             is_alive: player.is_alive,
             has_ghost_vote: player.has_ghost_vote,
+            has_left: player.left_at.is_some(),
+            is_online: false,
             joined_at: player.joined_at,
         }
     }

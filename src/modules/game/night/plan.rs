@@ -162,6 +162,7 @@ mod tests {
             joined_at: chrono::DateTime::<chrono::Utc>::default(),
             registered_role_id: None,
             storyteller_note: None,
+            left_at: None,
         }
     }
 

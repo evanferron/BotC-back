@@ -39,6 +39,8 @@ pub struct GrimoirePlayerResponse {
     pub note: Option<String>,
     /// Statuts posés par le conteur (empoisonné, protégé…).
     pub tokens: Vec<TokenKind>,
+    /// Parti en cours de partie : le conteur agit pour lui.
+    pub has_left: bool,
     pub joined_at: DateTime<Utc>,
 }
 

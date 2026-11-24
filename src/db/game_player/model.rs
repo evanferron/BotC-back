@@ -31,6 +31,9 @@ pub struct GamePlayer {
     pub registered_role_id: Option<String>,
     /// Note privée du conteur.
     pub storyteller_note: Option<String>,
+    /// Parti en cours de partie (exclu ou devenu conteur) : sa place et son rôle restent, il n'a plus
+    /// accès à la partie.
+    pub left_at: Option<DateTime<Utc>>,
 }
 
 /// Modèle pour les insertions (INSERT INTO).
@@ -58,4 +61,5 @@ pub struct GamePlayerChangeset {
     pub pick_order: Option<Option<i32>>,
     pub registered_role_id: Option<Option<String>>,
     pub storyteller_note: Option<Option<String>>,
+    pub left_at: Option<Option<DateTime<Utc>>>,
 }

@@ -19,6 +19,7 @@ use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme};
         (name = "grimoire", description = "Grimoire du conteur : état complet des joueurs, corrections et ordre de la table"),
         (name = "composition", description = "Composition choisie par le conteur pendant le lobby"),
         (name = "journal", description = "Journal du conteur et annulation de ses actions"),
+        (name = "table",  description = "Table en cours de partie : pause, conteur qui passe la main, fermeture"),
         (name = "end",    description = "Fin de partie et rôles révélés"),
         (name = "scripts", description = "Catalogue des scripts et de leurs rôles"),
         (name = "realtime", description = "WebSocket : signale aux écrans d'une partie qu'elle a changé"),

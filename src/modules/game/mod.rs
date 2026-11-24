@@ -16,6 +16,7 @@ pub mod journal;
 pub mod night;
 pub mod params;
 pub mod service;
+pub mod table;
 pub mod tokens;
 pub mod undo;
 
@@ -39,4 +40,5 @@ pub fn routes() -> OpenApiRouter<AppState> {
         .merge(grimoire::routes())
         .merge(end::routes())
         .merge(journal::routes())
+        .merge(table::routes())
 }

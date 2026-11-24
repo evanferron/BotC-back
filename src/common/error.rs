@@ -136,6 +136,8 @@ error_codes! {
     InvalidComposition   => (UNPROCESSABLE_ENTITY, "This composition cannot be played"),
     /// Aucune action du conteur à annuler.
     NothingToUndo        => (CONFLICT, "There is no action to undo"),
+    /// Partie mise en pause par le conteur : rien n'avance jusqu'à la reprise.
+    GamePaused           => (CONFLICT, "The game is paused"),
 
     // --- Métier : nuit ------------------------------------------------------
     NightStepNotFound    => (NOT_FOUND, "Night step not found"),

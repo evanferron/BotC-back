@@ -8,6 +8,7 @@ use crate::db::game::repository::GameRepository;
 use crate::db::game_event::model::{EventAudience, NewGameEvent};
 use crate::db::game_event::repository::GameEventRepository;
 use crate::db::repository::prelude::*;
+use crate::modules::game::table::service::remove_from_table;
 use std::collections::HashMap;
 
 use crate::db::composition_template::repository::CompositionTemplateRepository;
@@ -286,7 +287,8 @@ pub async fn get_players(
     Ok(players.into_iter().map(PlayerResponse::from).collect())
 }
 
-/// Un joueur quitte la partie, seulement pendant le `LOBBY`.
+/// Un joueur quitte la partie. Avant la distribution, il disparaît de la table ; en cours de
+/// partie, sa place et son rôle restent au grimoire et le conteur agit pour lui.
 pub async fn leave(conn: &mut AsyncPgConnection, user_id: Uuid, id: Uuid) -> Result<(), ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let game = GameRepository::find_by_id_for_update(conn, id)
@@ -302,25 +304,18 @@ pub async fn leave(conn: &mut AsyncPgConnection, user_id: Uuid, id: Uuid) -> Res
             None => return Err(game_not_found()),
         };
 
-        if game.status != GameStatus::Lobby {
-            return Err(ApiError::new(ErrorCode::WrongPhase)
-                .with_detail("Players can only leave before the game starts"));
-        }
-
-        GamePlayerRepository::delete(conn, player.id).await?;
-        log_public_event(
-            conn,
-            &game,
-            "player_left",
-            user_id,
-            serde_json::json!({ "player_id": player.id }),
-        )
-        .await
+        let event = if game.status == GameStatus::Lobby {
+            "player_left"
+        } else {
+            "player_left_table"
+        };
+        remove_from_table(conn, &game, &player, user_id, event).await
     })
     .await
 }
 
-/// Le conteur exclut un joueur, seulement pendant le `LOBBY`.
+/// Le conteur exclut un joueur. Avant la distribution, il disparaît de la table ; en cours de
+/// partie, sa place et son rôle restent au grimoire (design/C7 23f).
 pub async fn kick_player(
     conn: &mut AsyncPgConnection,
     user_id: Uuid,
@@ -341,25 +336,12 @@ pub async fn kick_player(
             None => return Err(game_not_found()),
         }
 
-        if game.status != GameStatus::Lobby {
-            return Err(ApiError::new(ErrorCode::WrongPhase)
-                .with_detail("Players can only be removed before the game starts"));
-        }
-
         let player = GamePlayerRepository::find_by_id(conn, player_id)
             .await?
-            .filter(|p| p.game_id == game.id)
+            .filter(|p| p.game_id == game.id && p.left_at.is_none())
             .ok_or_else(|| ApiError::new(ErrorCode::PlayerNotFound))?;
 
-        GamePlayerRepository::delete(conn, player.id).await?;
-        log_public_event(
-            conn,
-            &game,
-            "player_kicked",
-            user_id,
-            serde_json::json!({ "player_id": player.id }),
-        )
-        .await
+        remove_from_table(conn, &game, &player, user_id, "player_kicked").await
     })
     .await
 }

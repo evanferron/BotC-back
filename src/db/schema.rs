@@ -129,18 +129,7 @@ diesel::table! {
         #[max_length = 50]
         registered_role_id -> Nullable<Varchar>,
         storyteller_note -> Nullable<Text>,
-    }
-}
-
-diesel::table! {
-    game_snapshots (id) {
-        id -> Uuid,
-        game_id -> Uuid,
-        event_seq -> Int8,
-        label -> Text,
-        state -> Jsonb,
-        is_undone -> Bool,
-        created_at -> Timestamptz,
+        left_at -> Nullable<Timestamptz>,
     }
 }
 
@@ -163,6 +152,7 @@ diesel::table! {
         created_at -> Timestamptz,
         updated_at -> Timestamptz,
         end_reason -> Nullable<Text>,
+        paused_at -> Nullable<Timestamptz>,
     }
 }
 
@@ -312,7 +302,6 @@ diesel::joinable!(game_events -> games (game_id));
 diesel::joinable!(game_events -> users (actor_user_id));
 diesel::joinable!(game_players -> games (game_id));
 diesel::joinable!(game_players -> users (user_id));
-diesel::joinable!(game_snapshots -> games (game_id));
 diesel::joinable!(games -> scripts (script_id));
 diesel::joinable!(games -> users (storyteller_id));
 diesel::joinable!(night_actions -> games (game_id));
@@ -333,7 +322,6 @@ diesel::allow_tables_to_appear_in_same_query!(
     game_cards,
     game_events,
     game_players,
-    game_snapshots,
     games,
     night_actions,
     nominations,

@@ -162,7 +162,7 @@ pub async fn get_players(
         (status = 400, body = ErrorResponse),
         (status = 401, body = ErrorResponse),
         (status = 404, body = ErrorResponse),
-        (status = 409, description = "Partie lancée, ou conteur de la partie", body = ErrorResponse),
+        (status = 409, description = "Distribution en cours, partie finie, ou conteur de la partie", body = ErrorResponse),
     )
 )]
 pub async fn leave(
@@ -175,7 +175,7 @@ pub async fn leave(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Le conteur exclut un joueur (avant le lancement uniquement).
+/// Le conteur exclut un joueur. En cours de partie, sa place et son rôle restent au grimoire.
 #[utoipa::path(
     delete, path = "/games/{id}/players/{player_id}", tag = "games",
     security(("bearer_auth" = [])),
@@ -189,7 +189,7 @@ pub async fn leave(
         (status = 401, body = ErrorResponse),
         (status = 403, description = "Réservé au conteur", body = ErrorResponse),
         (status = 404, body = ErrorResponse),
-        (status = 409, description = "Partie déjà lancée", body = ErrorResponse),
+        (status = 409, description = "Distribution en cours ou partie finie (WRONG_PHASE)", body = ErrorResponse),
     )
 )]
 pub async fn kick_player(

@@ -249,6 +249,17 @@ pub fn describe(
             format!("{} quitte la table", ctx.player(&p["player_id"])),
         ),
         "player_kicked" => line(Setup, format!("{} est exclu", ctx.player(&p["player_id"]))),
+        "player_left_table" => line(
+            Correction,
+            format!("{} quitte la table", ctx.player(&p["player_id"])),
+        ),
+        "game_paused" => line(Correction, "Partie mise en pause".into()),
+        "game_resumed" => line(Correction, "Partie reprise".into()),
+        "storyteller_transferred" => line(
+            Correction,
+            format!("{} devient le conteur", ctx.player(&p["player_id"])),
+        ),
+        "table_closed" => line(End, "Table fermée par le conteur".into()),
         "composition_set" => detailed(
             Setup,
             "Composition choisie".into(),

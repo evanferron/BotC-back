@@ -144,6 +144,7 @@ async fn when_leave(world: &mut ApiWorld, pseudo: String) {
     world.send_as("POST", &uri, Some(&pseudo), None).await;
 }
 
+#[given(expr = "{string} exclut {string}")]
 #[when(expr = "{string} exclut {string}")]
 async fn when_kick(world: &mut ApiWorld, actor: String, target: String) {
     let player_id = world

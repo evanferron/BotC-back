@@ -89,11 +89,12 @@ fn find_player(players: &[GamePlayer], id: Uuid) -> Result<&GamePlayer, ApiError
         .ok_or_else(|| ApiError::new(ErrorCode::PlayerNotFound))
 }
 
-/// Vivants, et morts qui ont encore leur vote fantôme.
+/// Vivants, et morts qui ont encore leur vote fantôme, encore à table : un joueur parti ne peut
+/// plus voter, le vote n'attend donc pas sa réponse.
 fn eligible_voters(players: &[GamePlayer]) -> Vec<Uuid> {
     players
         .iter()
-        .filter(|p| p.is_alive || p.has_ghost_vote)
+        .filter(|p| p.left_at.is_none() && (p.is_alive || p.has_ghost_vote))
         .map(|p| p.id)
         .collect()
 }

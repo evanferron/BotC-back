@@ -20,7 +20,7 @@ crate::impl_base_repository!(
 // ---------------------------------------------------------------------------
 
 impl GamePlayerRepository {
-    /// Joueur d'un compte dans une partie, s'il l'a rejointe.
+    /// Joueur d'un compte dans une partie, s'il l'a rejointe et ne l'a pas quittée.
     pub async fn find_by_game_and_user(
         conn: &mut AsyncPgConnection,
         game_id: Uuid,
@@ -29,6 +29,8 @@ impl GamePlayerRepository {
         dsl::game_players
             .filter(dsl::game_id.eq(game_id))
             .filter(dsl::user_id.eq(user_id))
+            // Un joueur parti n'est plus membre de la partie
+            .filter(dsl::left_at.is_null())
             .first::<GamePlayer>(conn)
             .await
             .optional()
