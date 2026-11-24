@@ -270,3 +270,56 @@ Feature: Jour et vote
         # Deux vivants après l'exécution : le mauvais camp gagne, pas le Maire
         And la partie est en "Ended"
         And le camp "Evil" a gagné
+
+
+    # ============================================================================
+    # Pourfendeur : annoncé à voix haute, saisi par le conteur
+    # ============================================================================
+
+    Scenario: Le Pourfendeur tue le Démon et le bon camp gagne
+        Given "Alice" a le rôle "slayer"
+        And le conteur termine la nuit sans mort
+        When le conteur note que "Alice" pourfend "Emilie"
+        Then le statut de la réponse est 200
+        And le tir tue
+        And "Emilie" est mort
+        And la partie est en "Ended"
+        And le camp "Good" a gagné
+
+    Scenario: Le Pourfendeur qui ne vise pas le Démon ne fait rien
+        Given "Alice" a le rôle "slayer"
+        And le conteur termine la nuit sans mort
+        When le conteur note que "Alice" pourfend "Bruno"
+        Then le tir échoue
+        And "Bruno" est vivant
+        And la partie est en "Day"
+
+    Scenario: Un faux Pourfendeur ne fait rien
+        Given le conteur termine la nuit sans mort
+        When le conteur note que "David" pourfend "Emilie"
+        Then le tir échoue
+        And "Emilie" est vivant
+
+    Scenario: Le Pourfendeur ne tire qu'une fois
+        Given "Alice" a le rôle "slayer"
+        And le conteur termine la nuit sans mort
+        And le conteur note que "Alice" pourfend "Bruno"
+        When le conteur note que "Alice" pourfend "Emilie"
+        Then le tir échoue
+        And "Emilie" est vivant
+
+    Scenario: Le Pourfendeur empoisonné ne tue pas
+        Given "Alice" a le rôle "slayer"
+        And le conteur pose les statuts "Poisoned" sur "Alice"
+        And le conteur termine la nuit sans mort
+        When le conteur note que "Alice" pourfend "Emilie"
+        Then le tir échoue
+
+    Scenario: La Femme écarlate remplace le Démon pourfendu, la nuit tombe
+        Given "Alice" a le rôle "slayer"
+        And "David" a le rôle "scarlet_woman"
+        And le conteur termine la nuit sans mort
+        When le conteur note que "Alice" pourfend "Emilie"
+        Then le tir tue
+        And la partie est en "Night"
+        And le grimoire donne le rôle "imp" à "David"

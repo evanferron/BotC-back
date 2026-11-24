@@ -123,6 +123,7 @@ mod tests {
             "/api/games/{id}/roles",
             "/api/games/{id}/day",
             "/api/games/{id}/day/end",
+            "/api/games/{id}/day/slay",
             "/api/games/{id}/nominations",
             "/api/games/{id}/nominations/{nomination_id}/vote",
             "/api/games/{id}/grimoire",

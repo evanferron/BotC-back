@@ -5,7 +5,7 @@ use crate::common::extract::{AuthUser, ValidatedJson, ValidatedPath};
 use crate::common::state::AppState;
 use crate::modules::game::day::dto::{
     CouncilRequest, DayResponse, EndDayRequest, EndDayResponse, NominateRequest, NominateResponse,
-    NominationParams, VoteRequest,
+    NominationParams, SlayRequest, SlayResponse, VoteRequest,
 };
 use crate::modules::game::day::service;
 use crate::modules::game::params::GameIdParams;
@@ -213,5 +213,32 @@ pub async fn end_day(
             payload.suppress_abilities,
         )
         .await?,
+    ))
+}
+
+/// Tir du Pourfendeur, annoncé à voix haute et saisi par le conteur. Ne tue que si le tireur est
+/// vraiment le Pourfendeur, en état d'agir, n'a pas encore tiré, et vise le Démon ; la cible meurt
+/// alors et le jour se termine. Un bluff ne fait rien.
+#[utoipa::path(
+    post, path = "/games/{id}/day/slay", tag = "day",
+    security(("bearer_auth" = [])),
+    params(("id" = Uuid, Path, description = "UUID du game")),
+    request_body = SlayRequest,
+    responses(
+        (status = 200, body = SlayResponse),
+        (status = 403, description = "Réservé au conteur", body = ErrorResponse),
+        (status = 404, description = "PLAYER_NOT_FOUND", body = ErrorResponse),
+        (status = 409, description = "Hors du jour, ou vote en cours (WRONG_PHASE)", body = ErrorResponse),
+    )
+)]
+pub async fn slay(
+    State(state): State<AppState>,
+    user: AuthUser,
+    ValidatedPath(params): ValidatedPath<GameIdParams>,
+    ValidatedJson(payload): ValidatedJson<SlayRequest>,
+) -> Result<Json<SlayResponse>, ApiError> {
+    let mut conn = state.pool.get().await?;
+    Ok(Json(
+        service::slay(&mut conn, user.id, params.id, payload).await?,
     ))
 }

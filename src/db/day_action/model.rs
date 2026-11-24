@@ -6,7 +6,7 @@ use crate::db::game::model::Game;
 use crate::db::night_action::model::ActionStatus;
 
 /// Modèle Diesel représentant une ligne de la table `day_actions` :
-/// capacité utilisée de jour (ex. le Tueur), déclenchée par le joueur et validée par le conteur.
+/// capacité utilisée de jour (ex. le Pourfendeur), déclenchée par le joueur et validée par le conteur.
 #[derive(Debug, Clone, Queryable, Selectable, Identifiable, Associations)]
 #[diesel(table_name = crate::db::schema::day_actions)]
 #[diesel(check_for_backend(diesel::pg::Pg))]

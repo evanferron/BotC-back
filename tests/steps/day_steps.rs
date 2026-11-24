@@ -268,3 +268,26 @@ async fn then_winner(world: &mut ApiWorld, winner: String) {
         world.body
     );
 }
+
+#[given(expr = "le conteur note que {string} pourfend {string}")]
+#[when(expr = "le conteur note que {string} pourfend {string}")]
+async fn when_slay(world: &mut ApiWorld, shooter: String, target: String) {
+    let uri = format!("/api/games/{}/day/slay", world.game_id());
+    let payload = serde_json::json!({
+        "shooter_id": world.player_id(&shooter),
+        "target_id": world.player_id(&target),
+    });
+    world
+        .send_as("POST", &uri, Some("Conteur"), Some(payload))
+        .await;
+}
+
+#[then(expr = "le tir {word}")]
+async fn then_slay_result(world: &mut ApiWorld, result: String) {
+    let expected = match result.as_str() {
+        "tue" => true,
+        "échoue" => false,
+        other => panic!("résultat inconnu : {other}"),
+    };
+    assert_eq!(world.body["target_died"], expected, "body : {}", world.body);
+}

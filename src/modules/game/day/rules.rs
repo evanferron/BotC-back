@@ -62,6 +62,35 @@ pub fn mayor_wins(alive_count: usize, executed: bool, mayor_alive: bool, suppres
     !suppressed && mayor_alive && !executed && alive_count == 3
 }
 
+/// Ce qu'il faut savoir pour appliquer un tir du Pourfendeur, annoncé à voix haute.
+pub struct SlayCheck {
+    /// Le tireur a vraiment le rôle (un bluff ne fait rien).
+    pub shooter_is_slayer: bool,
+    pub shooter_alive: bool,
+    /// Empoisonné ou ivre : le tir échoue mais compte.
+    pub shooter_impaired: bool,
+    /// Le Pourfendeur a déjà tiré dans la partie.
+    pub already_used: bool,
+    pub target_alive: bool,
+    /// La cible passe pour le Démon : son rôle de façade s'il en a un (le Reclus), sinon le réel.
+    pub target_is_demon: bool,
+}
+
+/// Le tir tue la cible.
+pub fn slay_kills(check: &SlayCheck) -> bool {
+    check.shooter_is_slayer
+        && check.shooter_alive
+        && !check.shooter_impaired
+        && !check.already_used
+        && check.target_alive
+        && check.target_is_demon
+}
+
+/// Le tir consomme la capacité : celui du vrai Pourfendeur vivant, réussi ou non.
+pub fn slay_uses_ability(check: &SlayCheck) -> bool {
+    check.shooter_is_slayer && check.shooter_alive
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -149,5 +178,53 @@ mod tests {
         assert!(!mayor_wins(4, false, true, false));
         assert!(!mayor_wins(3, false, false, false));
         assert!(!mayor_wins(3, false, true, true));
+    }
+
+    fn slay() -> SlayCheck {
+        SlayCheck {
+            shooter_is_slayer: true,
+            shooter_alive: true,
+            shooter_impaired: false,
+            already_used: false,
+            target_alive: true,
+            target_is_demon: true,
+        }
+    }
+
+    #[test]
+    fn test_slayer_kills_the_demon() {
+        assert!(slay_kills(&slay()));
+    }
+
+    #[test]
+    fn test_slay_fails_on_a_non_demon_but_uses_the_ability() {
+        let check = SlayCheck {
+            target_is_demon: false,
+            ..slay()
+        };
+        assert!(!slay_kills(&check));
+        assert!(slay_uses_ability(&check));
+    }
+
+    #[test]
+    fn test_a_bluff_does_nothing() {
+        let check = SlayCheck {
+            shooter_is_slayer: false,
+            ..slay()
+        };
+        assert!(!slay_kills(&check));
+        assert!(!slay_uses_ability(&check));
+    }
+
+    #[test]
+    fn test_poisoned_or_used_slayer_does_nothing() {
+        assert!(!slay_kills(&SlayCheck {
+            shooter_impaired: true,
+            ..slay()
+        }));
+        assert!(!slay_kills(&SlayCheck {
+            already_used: true,
+            ..slay()
+        }));
     }
 }

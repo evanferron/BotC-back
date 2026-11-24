@@ -63,6 +63,24 @@ pub struct EndDayRequest {
     pub suppress_abilities: bool,
 }
 
+/// Tir du Pourfendeur, annoncé à voix haute et saisi par le conteur.
+#[derive(Debug, Deserialize, ToSchema, Validate)]
+#[serde(deny_unknown_fields)]
+pub struct SlayRequest {
+    /// Joueur qui dit pourfendre (vrai Pourfendeur ou bluff).
+    pub shooter_id: Uuid,
+    pub target_id: Uuid,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct SlayResponse {
+    /// La cible meurt : le jour se termine (nuit, ou fin de partie).
+    pub target_died: bool,
+    pub game_status: GameStatus,
+    /// Renseigné si la mort du Démon termine la partie.
+    pub winner: Option<Alignment>,
+}
+
 fn default_true() -> bool {
     true
 }

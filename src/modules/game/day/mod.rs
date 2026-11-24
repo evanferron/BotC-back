@@ -17,6 +17,7 @@ pub fn routes() -> OpenApiRouter<AppState> {
         .routes(routes!(handler::get_day)) // /games/{id}/day
         .routes(routes!(handler::set_council)) // /games/{id}/day/council
         .routes(routes!(handler::end_day)) // /games/{id}/day/end
+        .routes(routes!(handler::slay)) // /games/{id}/day/slay
         .routes(routes!(handler::nominate)) // /games/{id}/nominations
         .routes(routes!(handler::cancel_nomination)) // /games/{id}/nominations/{nomination_id}
         .routes(routes!(handler::open_vote)) // …/{nomination_id}/open-vote
