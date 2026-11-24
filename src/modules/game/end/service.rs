@@ -97,15 +97,27 @@ pub(crate) async fn after_execution(
     alive_before: usize,
     user_id: Uuid,
 ) -> Result<Option<Game>, ApiError> {
-    let roles = load_roles(conn, &game.script_id).await?;
-    let role = executed.role_id.as_ref().and_then(|id| roles.get(id));
-
     if executed.role_id.as_deref() == Some(SAINT) && !is_impaired(conn, executed.id).await? {
         return Ok(Some(
             finish_game(conn, game, Alignment::Evil, SAINT_REASON, user_id).await?,
         ));
     }
 
+    after_death(conn, game, executed, alive_before, user_id).await
+}
+
+/// Après une mort, quelle qu'en soit la cause (exécution, Pourfendeur, correction du conteur) :
+/// le Démon mort peut être remplacé par la Femme écarlate, sinon la victoire se vérifie.
+/// `alive_before` : vivants avant cette mort.
+pub(crate) async fn after_death(
+    conn: &mut AsyncPgConnection,
+    game: &Game,
+    dead: &GamePlayer,
+    alive_before: usize,
+    user_id: Uuid,
+) -> Result<Option<Game>, ApiError> {
+    let roles = load_roles(conn, &game.script_id).await?;
+    let role = dead.role_id.as_ref().and_then(|id| roles.get(id));
     if role.is_some_and(|r| r.character_type == CharacterType::Demon)
         && scarlet_woman_takes_over(alive_before)
     {
@@ -116,7 +128,7 @@ pub(crate) async fn after_execution(
         if let Some(heir) = heir
             && !is_impaired(conn, heir.id).await?
         {
-            become_demon(conn, game, &heir, executed, user_id).await?;
+            become_demon(conn, game, &heir, dead, user_id).await?;
             return Ok(None);
         }
     }

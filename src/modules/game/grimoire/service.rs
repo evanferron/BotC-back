@@ -16,6 +16,7 @@ use crate::db::game_player::repository::GamePlayerRepository;
 use crate::db::repository::prelude::*;
 use crate::db::role::model::Role;
 use crate::modules::game::dto::RoleSummary;
+use crate::modules::game::end::service::after_death;
 use crate::modules::game::grimoire::dto::{
     GrimoirePlayerResponse, NOTE_MAX_LENGTH, ReorderSeatsRequest, UpdatePlayerStateRequest,
 };
@@ -205,6 +206,16 @@ pub async fn update_player_state(
             (&updated, &tokens_after),
         )
         .await?;
+        // Le conteur tue un joueur : la mort du Démon (Femme écarlate) ou le nombre de vivants
+        // peuvent terminer la partie, comme pour toute autre mort
+        if player.is_alive && !updated.is_alive {
+            let alive_before = GamePlayerRepository::find_by_game(conn, game.id)
+                .await?
+                .iter()
+                .filter(|p| p.is_alive || p.id == updated.id)
+                .count();
+            after_death(conn, &game, &updated, alive_before, user_id).await?;
+        }
         Ok(to_response(&roles, updated, pseudo, tokens_after))
     })
     .await
