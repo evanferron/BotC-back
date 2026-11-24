@@ -21,6 +21,7 @@ use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme};
         (name = "journal", description = "Journal du conteur et annulation de ses actions"),
         (name = "end",    description = "Fin de partie et rôles révélés"),
         (name = "scripts", description = "Catalogue des scripts et de leurs rôles"),
+        (name = "realtime", description = "WebSocket : signale aux écrans d'une partie qu'elle a changé"),
     ),
     info(
         title = env!("CARGO_PKG_NAME"),

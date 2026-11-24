@@ -123,7 +123,10 @@ pub async fn join(
     ValidatedJson(payload): ValidatedJson<JoinGameRequest>,
 ) -> Result<Json<JoinGameResponse>, ApiError> {
     let mut conn = state.pool.get().await?;
-    Ok(Json(service::join(&mut conn, user.id, payload).await?))
+    let joined = service::join(&mut conn, user.id, payload).await?;
+    // Pas d'id de partie dans le chemin : la couche de publication ne la voit pas
+    state.realtime.publish(joined.game.id);
+    Ok(Json(joined))
 }
 
 /// Joueurs de la partie, dans l'ordre d'arrivée (vue publique, sans rôle).

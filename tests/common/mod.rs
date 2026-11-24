@@ -99,5 +99,6 @@ pub async fn test_state() -> AppState {
             auth_requests_per_minute: NonZeroU32::new(10_000).unwrap(),
         }),
         shutting_down: Default::default(),
+        realtime: Default::default(),
     }
 }

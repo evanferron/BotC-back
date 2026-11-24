@@ -18,6 +18,7 @@ use crate::common::middlewares::rate_limit::RateLimitStore;
 use crate::common::state::AppState;
 use crate::config::Config;
 use crate::db;
+use crate::modules::realtime::hub::RealtimeHub;
 use crate::seed;
 
 type BoxError = Box<dyn std::error::Error + Send + Sync>;
@@ -54,8 +55,10 @@ pub async fn run(config: Config) -> Result<(), BoxError> {
         config: Arc::new(config.clone()),
         rate_limit: RateLimitStore::new(&config.rate_limit),
         shutting_down: Arc::new(AtomicBool::new(false)),
+        realtime: RealtimeHub::default(),
     };
     let shutting_down = state.shutting_down.clone();
+    let realtime = state.realtime.clone();
 
     // `true` une fois le signal d'arrêt reçu
     let (shutdown_tx, shutdown_rx) = watch::channel(false);
@@ -74,6 +77,8 @@ pub async fn run(config: Config) -> Result<(), BoxError> {
         wait_for_signal().await;
         tracing::info!("Shutdown signal received, finishing in-flight requests");
         shutting_down.store(true, Ordering::Relaxed); // /health/ready → 503
+        // Les WebSockets ne se terminent pas d'elles-mêmes : sans ça, l'arrêt attendrait le délai
+        realtime.close_all();
         let _ = shutdown_tx.send(true);
     });
 
