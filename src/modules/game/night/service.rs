@@ -2,6 +2,7 @@
 //! avant le lever du jour.
 
 use crate::modules::game::end::service::finish_if_over;
+use crate::modules::game::undo::take_snapshot;
 use std::collections::HashMap;
 
 use diesel_async::{AsyncConnection, AsyncPgConnection};
@@ -399,6 +400,7 @@ pub async fn activate_step(
 ) -> Result<(), ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let game = lock_game_as_storyteller(conn, id, user_id, "run the night").await?;
+        take_snapshot(conn, &game, "Étape de nuit lancée").await?;
         if !is_night(game.status) {
             return Err(not_night());
         }
@@ -482,6 +484,7 @@ pub async fn resolve_step(
 ) -> Result<(), ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let game = lock_game_as_storyteller(conn, id, user_id, "run the night").await?;
+        take_snapshot(conn, &game, "Décision sur une étape de nuit").await?;
         if !is_night(game.status) {
             return Err(not_night());
         }
@@ -566,6 +569,7 @@ pub async fn skip_step(
 ) -> Result<(), ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let game = lock_game_as_storyteller(conn, id, user_id, "run the night").await?;
+        take_snapshot(conn, &game, "Étape de nuit passée").await?;
         if !is_night(game.status) {
             return Err(not_night());
         }
@@ -603,6 +607,7 @@ pub async fn add_step(
 ) -> Result<(), ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let game = lock_game_as_storyteller(conn, id, user_id, "run the night").await?;
+        take_snapshot(conn, &game, "Étape de nuit ajoutée").await?;
         if !is_night(game.status) {
             return Err(not_night());
         }
@@ -645,6 +650,7 @@ pub async fn end_night(
 ) -> Result<EndNightResponse, ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let game = lock_game_as_storyteller(conn, id, user_id, "end the night").await?;
+        take_snapshot(conn, &game, "Lever du jour").await?;
         if !is_night(game.status) {
             return Err(not_night());
         }
@@ -748,6 +754,7 @@ pub async fn start_night(
 ) -> Result<(), ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let game = lock_game_as_storyteller(conn, id, user_id, "start the night").await?;
+        take_snapshot(conn, &game, "Tombée de la nuit").await?;
         if !matches!(game.status, GameStatus::Day | GameStatus::Council) {
             return Err(ApiError::new(ErrorCode::WrongPhase)
                 .with_detail("The night can only start during the day"));
@@ -901,6 +908,7 @@ pub async fn send_message(
 ) -> Result<MessageResponse, ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let game = lock_game_as_storyteller(conn, id, user_id, "send a message").await?;
+        take_snapshot(conn, &game, "Information envoyée").await?;
         if matches!(
             game.status,
             GameStatus::Lobby | GameStatus::Distribution | GameStatus::Ended

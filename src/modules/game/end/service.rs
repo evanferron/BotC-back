@@ -1,5 +1,6 @@
 //! Fin de partie et révélation des rôles.
 
+use crate::modules::game::undo::take_snapshot;
 use diesel_async::{AsyncConnection, AsyncPgConnection};
 use uuid::Uuid;
 
@@ -205,6 +206,7 @@ pub async fn end_game(
             .await?
             .ok_or_else(game_not_found)?;
         require_storyteller(conn, &game, user_id, "end the game").await?;
+        take_snapshot(conn, &game, "Fin de partie déclarée").await?;
         if matches!(game.status, GameStatus::Lobby | GameStatus::Distribution) {
             return Err(
                 ApiError::new(ErrorCode::WrongPhase).with_detail("The game has not started yet")

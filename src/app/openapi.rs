@@ -18,6 +18,7 @@ use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme};
         (name = "day",    description = "Jour : conseil, nominations, votes et fin du jour"),
         (name = "grimoire", description = "Grimoire du conteur : état complet des joueurs, corrections et ordre de la table"),
         (name = "composition", description = "Composition choisie par le conteur pendant le lobby"),
+        (name = "journal", description = "Journal du conteur et annulation de ses actions"),
         (name = "end",    description = "Fin de partie et rôles révélés"),
         (name = "scripts", description = "Catalogue des scripts et de leurs rôles"),
     ),
@@ -134,6 +135,8 @@ mod tests {
             "/api/games/{id}/composition/draw",
             "/api/games/{id}/end",
             "/api/games/{id}/summary",
+            "/api/games/{id}/journal",
+            "/api/games/{id}/undo",
         ] {
             assert!(paths.contains_key(path), "{path} manquant");
         }

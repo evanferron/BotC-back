@@ -16,6 +16,18 @@ crate::impl_base_repository!(
 );
 
 impl PlayerMessageRepository {
+    /// Tous les messages d'une partie (journal du conteur).
+    pub async fn find_by_game(
+        conn: &mut AsyncPgConnection,
+        game_id: Uuid,
+    ) -> Result<Vec<PlayerMessage>, ApiError> {
+        dsl::player_messages
+            .filter(dsl::game_id.eq(game_id))
+            .load::<PlayerMessage>(conn)
+            .await
+            .map_err(ApiError::from)
+    }
+
     /// Messages reçus par un joueur, du plus ancien au plus récent.
     pub async fn find_by_recipient(
         conn: &mut AsyncPgConnection,

@@ -9,6 +9,7 @@ use crate::db::night_action::model::ActionStatus;
 use crate::db::role::model::CharacterType;
 use crate::modules::game::end::service::{after_execution, finish_game};
 use crate::modules::game::tokens::is_impaired;
+use crate::modules::game::undo::take_snapshot;
 use std::collections::HashMap;
 
 use diesel_async::{AsyncConnection, AsyncPgConnection};
@@ -197,6 +198,7 @@ pub async fn set_council(
 ) -> Result<(), ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let game = lock_as_storyteller(conn, id, user_id, "run the council").await?;
+        take_snapshot(conn, &game, "Conseil").await?;
         let status = match (game.status, open) {
             (GameStatus::Day | GameStatus::Council, true) => GameStatus::Council,
             (GameStatus::Day | GameStatus::Council, false) => GameStatus::Day,
@@ -235,6 +237,7 @@ pub async fn nominate(
 ) -> Result<NominateResponse, ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let game = lock_as_storyteller(conn, id, user_id, "record a nomination").await?;
+        take_snapshot(conn, &game, "Nomination").await?;
         if !matches!(game.status, GameStatus::Day | GameStatus::Council) {
             return Err(wrong_phase(
                 "Nominations happen during the day, outside a vote",
@@ -370,6 +373,7 @@ pub async fn cancel_nomination(
 ) -> Result<(), ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let game = lock_as_storyteller(conn, id, user_id, "cancel a nomination").await?;
+        take_snapshot(conn, &game, "Nomination annulée").await?;
         let nomination = load_nomination(conn, &game, nomination_id).await?;
         match nomination.status {
             NominationStatus::Nominated => {}
@@ -432,6 +436,7 @@ pub async fn open_vote(
 ) -> Result<(), ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let game = lock_as_storyteller(conn, id, user_id, "open a vote").await?;
+        take_snapshot(conn, &game, "Ouverture du vote").await?;
         if !matches!(game.status, GameStatus::Day | GameStatus::Council) {
             return Err(wrong_phase("A vote can only be opened during the council"));
         }
@@ -521,6 +526,7 @@ pub async fn close_vote(
 ) -> Result<(), ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let game = lock_as_storyteller(conn, id, user_id, "close a vote").await?;
+        take_snapshot(conn, &game, "Clôture du vote").await?;
         let nomination = load_nomination(conn, &game, nomination_id).await?;
         if nomination.status != NominationStatus::Voting {
             return Err(ApiError::new(ErrorCode::InvalidNominationState)
@@ -541,6 +547,7 @@ pub async fn end_day(
 ) -> Result<EndDayResponse, ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let game = lock_as_storyteller(conn, id, user_id, "end the day").await?;
+        take_snapshot(conn, &game, "Fin du jour").await?;
         match game.status {
             GameStatus::Day | GameStatus::Council => {}
             GameStatus::Voting => return Err(wrong_phase("Close the vote before ending the day")),
@@ -743,6 +750,7 @@ pub async fn slay(
 ) -> Result<SlayResponse, ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let game = lock_as_storyteller(conn, id, user_id, "record a slay").await?;
+        take_snapshot(conn, &game, "Pourfendeur").await?;
         if !matches!(game.status, GameStatus::Day | GameStatus::Council) {
             return Err(wrong_phase(
                 "The slayer acts during the day, outside a vote",

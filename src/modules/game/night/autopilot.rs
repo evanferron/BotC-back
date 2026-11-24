@@ -242,6 +242,7 @@ async fn send_info(
     kind: MessageKind,
     content: &str,
     payload: serde_json::Value,
+    truthful: bool,
     user_id: Uuid,
 ) -> Result<(), ApiError> {
     let message = PlayerMessageRepository::create(
@@ -264,7 +265,8 @@ async fn send_info(
         EventAudience::Player,
         Some(recipient_id),
         user_id,
-        serde_json::json!({ "message_id": message.id, "automatic": true }),
+        // `truthful` reste dans le journal du conteur : le message du joueur n'en dit rien
+        serde_json::json!({ "message_id": message.id, "automatic": true, "truthful": truthful }),
     )
     .await
 }
@@ -483,7 +485,10 @@ async fn handle_pending(
     };
     match message {
         Some((kind, content, payload)) => {
-            send_info(conn, game, step, actor_id, kind, &content, payload, user_id).await?;
+            send_info(
+                conn, game, step, actor_id, kind, &content, payload, truthful, user_id,
+            )
+            .await?;
             Ok(Outcome::Done(ActionStatus::Accepted))
         }
         None => Ok(Outcome::Done(ActionStatus::Skipped)),
@@ -555,6 +560,7 @@ async fn handle_choice(
                     MessageKind::YesNo,
                     "L'un de ces deux joueurs est-il le Démon ?",
                     serde_json::json!({ "answer": answer, "player_ids": [a, b] }),
+                    truthful,
                     user_id,
                 )
                 .await?;
@@ -581,6 +587,7 @@ async fn handle_choice(
                         pseudos.get(&seat.id).cloned().unwrap_or_default()
                     ),
                     serde_json::json!({ "role_ids": [role] }),
+                    truthful,
                     user_id,
                 )
                 .await?;
@@ -725,6 +732,7 @@ async fn pass_the_demon(
         MessageKind::Roles,
         "Le Démon s'est sacrifié : vous êtes désormais le Diable.",
         serde_json::json!({ "role_ids": [IMP] }),
+        true,
         user_id,
     )
     .await

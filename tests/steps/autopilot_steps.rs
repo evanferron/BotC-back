@@ -7,6 +7,10 @@ use super::world::ApiWorld;
 
 impl ApiWorld {
     /// Pseudo du joueur qui a ce rôle réel.
+    pub(super) async fn holder_of(&mut self, role_id: &str) -> String {
+        self.holder(role_id).await
+    }
+
     async fn holder(&mut self, role_id: &str) -> String {
         let uri = format!("/api/games/{}/grimoire", self.game_id());
         self.send_as("GET", &uri, Some("Conteur"), None).await;

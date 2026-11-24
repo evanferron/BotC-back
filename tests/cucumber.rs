@@ -15,6 +15,7 @@ mod steps {
     pub mod end_steps;
     pub mod game_steps;
     pub mod grimoire_steps;
+    pub mod journal_steps;
     pub mod script_steps;
     pub mod user_steps;
     pub mod world;

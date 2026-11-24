@@ -2,6 +2,7 @@
 //! Le conteur est souverain : une correction n'est soumise à aucune règle du jeu, seulement à la
 //! cohérence des données (rôles du script, joueur de la partie). Chaque correction est journalisée.
 
+use crate::modules::game::undo::take_snapshot;
 use std::collections::{HashMap, HashSet};
 
 use diesel_async::{AsyncConnection, AsyncPgConnection};
@@ -116,6 +117,7 @@ pub async fn update_player_state(
             .await?
             .ok_or_else(game_not_found)?;
         require_storyteller(conn, &game, user_id, "correct a player").await?;
+        take_snapshot(conn, &game, "Correction d'un joueur").await?;
         if !is_correctable(game.status) {
             return Err(ApiError::new(ErrorCode::WrongPhase)
                 .with_detail("Players can only be corrected while the game is being played"));
@@ -246,6 +248,7 @@ pub async fn reorder_seats(
             .await?
             .ok_or_else(game_not_found)?;
         require_storyteller(conn, &game, user_id, "reorder the table").await?;
+        take_snapshot(conn, &game, "Ordre de la table").await?;
         if !is_seated(game.status) {
             return Err(ApiError::new(ErrorCode::WrongPhase).with_detail(
                 "Seats can only be changed between the distribution and the end of the game",
