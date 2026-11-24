@@ -1,11 +1,11 @@
-//! Diffusion des signaux, partie par partie.
+//! Diffusion des signaux et présence, partie par partie.
 //!
-//! Un canal `broadcast` par partie suivie, créé au premier abonné et retiré au départ du dernier.
-//! Tout tient en mémoire : avec plusieurs instances du serveur, il faudra relayer les signaux
-//! (Postgres `LISTEN/NOTIFY` par exemple).
+//! Une entrée par partie suivie : son canal `broadcast` et les comptes connectés. Elle est créée à
+//! la première connexion et retirée au départ de la dernière. Tout tient en mémoire : avec plusieurs
+//! instances du serveur, il faudra relayer les signaux (Postgres `LISTEN/NOTIFY` par exemple).
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use tokio::sync::{broadcast, watch};
 use uuid::Uuid;
@@ -20,9 +20,15 @@ pub struct RealtimeHub {
 }
 
 struct Inner {
-    games: Mutex<HashMap<Uuid, broadcast::Sender<()>>>,
+    games: Mutex<HashMap<Uuid, GameChannel>>,
     /// Passe à `true` à l'arrêt du serveur : les connexions se ferment d'elles-mêmes.
     closing: watch::Sender<bool>,
+}
+
+struct GameChannel {
+    sender: broadcast::Sender<()>,
+    /// Connexions ouvertes par compte (un compte peut avoir plusieurs onglets).
+    connections: HashMap<Uuid, usize>,
 }
 
 impl Default for RealtimeHub {
@@ -36,43 +42,66 @@ impl Default for RealtimeHub {
     }
 }
 
+/// Connexion d'un compte à une partie, rendue par [`RealtimeHub::connect`].
+pub struct Connection {
+    pub signals: broadcast::Receiver<()>,
+    /// Premier écran ouvert par ce compte sur cette partie : il vient d'apparaître en ligne.
+    pub came_online: bool,
+}
+
 impl RealtimeHub {
-    /// S'abonne aux signaux d'une partie.
-    pub fn subscribe(&self, game_id: Uuid) -> broadcast::Receiver<()> {
-        self.games()
-            .entry(game_id)
-            .or_insert_with(|| broadcast::channel(CHANNEL_CAPACITY).0)
-            .subscribe()
+    /// Ouvre une connexion d'un compte à une partie : abonnement aux signaux et présence.
+    pub fn connect(&self, game_id: Uuid, user_id: Uuid) -> Connection {
+        let mut games = self.games();
+        let channel = games.entry(game_id).or_insert_with(|| GameChannel {
+            sender: broadcast::channel(CHANNEL_CAPACITY).0,
+            connections: HashMap::new(),
+        });
+        let count = channel.connections.entry(user_id).or_insert(0);
+        *count += 1;
+        Connection {
+            signals: channel.sender.subscribe(),
+            came_online: *count == 1,
+        }
+    }
+
+    /// Ferme une connexion (son `Receiver` déjà détruit). Renvoie `true` si le compte n'a plus
+    /// aucun écran ouvert sur la partie : il vient de passer hors ligne.
+    pub fn disconnect(&self, game_id: Uuid, user_id: Uuid) -> bool {
+        let mut games = self.games();
+        let Some(channel) = games.get_mut(&game_id) else {
+            return false;
+        };
+        let went_offline = match channel.connections.get_mut(&user_id) {
+            Some(count) if *count > 1 => {
+                *count -= 1;
+                false
+            }
+            Some(_) => {
+                channel.connections.remove(&user_id);
+                true
+            }
+            None => false,
+        };
+        if channel.connections.is_empty() {
+            games.remove(&game_id);
+        }
+        went_offline
     }
 
     /// Signale que la partie a changé. Sans abonné, ne fait rien.
     pub fn publish(&self, game_id: Uuid) {
-        let mut games = self.games();
-        if let Some(sender) = games.get(&game_id)
-            && sender.send(()).is_err()
-        {
-            // Plus aucun abonné
-            games.remove(&game_id);
+        if let Some(channel) = self.games().get(&game_id) {
+            // Erreur = aucun abonné : rien à faire
+            let _ = channel.sender.send(());
         }
     }
 
-    /// À appeler quand un abonné part (son `Receiver` déjà détruit) : libère le canal s'il était
-    /// le dernier.
-    pub fn release(&self, game_id: Uuid) {
-        let mut games = self.games();
-        if games
-            .get(&game_id)
-            .is_some_and(|sender| sender.receiver_count() == 0)
-        {
-            games.remove(&game_id);
-        }
-    }
-
-    /// Nombre d'abonnés d'une partie.
-    pub fn subscribers(&self, game_id: Uuid) -> usize {
+    /// Le compte a-t-il au moins un écran ouvert sur la partie ?
+    pub fn is_online(&self, game_id: Uuid, user_id: Uuid) -> bool {
         self.games()
             .get(&game_id)
-            .map_or(0, broadcast::Sender::receiver_count)
+            .is_some_and(|channel| channel.connections.contains_key(&user_id))
     }
 
     /// Demande la fermeture de toutes les connexions (arrêt du serveur).
@@ -85,7 +114,7 @@ impl RealtimeHub {
         self.inner.closing.subscribe()
     }
 
-    fn games(&self) -> std::sync::MutexGuard<'_, HashMap<Uuid, broadcast::Sender<()>>> {
+    fn games(&self) -> MutexGuard<'_, HashMap<Uuid, GameChannel>> {
         // Aucun code ne panique en tenant le verrou : un empoisonnement ne laisse pas d'état bancal
         self.inner
             .games
@@ -99,12 +128,12 @@ mod tests {
     use super::*;
 
     #[tokio::test]
-    async fn publish_reaches_every_subscriber_of_the_game_only() {
+    async fn publish_reaches_every_connection_of_the_game_only() {
         let hub = RealtimeHub::default();
         let (game, other) = (Uuid::new_v4(), Uuid::new_v4());
-        let mut a = hub.subscribe(game);
-        let mut b = hub.subscribe(game);
-        let mut c = hub.subscribe(other);
+        let mut a = hub.connect(game, Uuid::new_v4()).signals;
+        let mut b = hub.connect(game, Uuid::new_v4()).signals;
+        let mut c = hub.connect(other, Uuid::new_v4()).signals;
 
         hub.publish(game);
 
@@ -114,28 +143,36 @@ mod tests {
     }
 
     #[test]
-    fn channel_is_freed_with_its_last_subscriber() {
+    fn presence_follows_the_first_and_last_screen_of_an_account() {
         let hub = RealtimeHub::default();
-        let game = Uuid::new_v4();
-        let a = hub.subscribe(game);
-        let b = hub.subscribe(game);
-        assert_eq!(hub.subscribers(game), 2);
+        let (game, user) = (Uuid::new_v4(), Uuid::new_v4());
 
-        drop(a);
-        hub.release(game);
-        assert_eq!(hub.subscribers(game), 1);
+        let first = hub.connect(game, user);
+        assert!(first.came_online);
+        let second = hub.connect(game, user);
+        assert!(!second.came_online);
+        assert!(hub.is_online(game, user));
 
-        drop(b);
-        hub.release(game);
-        assert!(hub.games().is_empty());
+        drop(first);
+        assert!(!hub.disconnect(game, user));
+        assert!(hub.is_online(game, user));
+
+        drop(second);
+        assert!(hub.disconnect(game, user));
+        assert!(!hub.is_online(game, user));
     }
 
     #[test]
-    fn publish_without_subscriber_does_nothing() {
+    fn the_game_is_freed_with_its_last_connection() {
         let hub = RealtimeHub::default();
         let game = Uuid::new_v4();
-        drop(hub.subscribe(game));
-        hub.publish(game);
+        let (a, b) = (Uuid::new_v4(), Uuid::new_v4());
+        drop(hub.connect(game, a));
+        drop(hub.connect(game, b));
+
+        hub.disconnect(game, a);
+        assert!(!hub.games().is_empty());
+        hub.disconnect(game, b);
         assert!(hub.games().is_empty());
     }
 }

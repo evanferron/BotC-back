@@ -238,3 +238,36 @@ async fn the_request_timeout_does_not_cut_an_open_connection() {
         json!({ "type": "game_changed", "game_id": game_id })
     );
 }
+
+#[tokio::test]
+async fn the_table_sees_when_the_storyteller_connects_and_leaves() {
+    let (app, addr) = start().await;
+    let storyteller = account(&app, "conteur").await;
+    let (game_id, room_code) = game(&app, &storyteller).await;
+    let player = account(&app, "joueur").await;
+    let join = json!({ "room_code": room_code });
+    call(&app, Method::POST, "/api/games/join", Some(&player), join).await;
+    let game_uri = format!("/api/games/{game_id}");
+    let changed = json!({ "type": "game_changed", "game_id": game_id });
+
+    let mut player_ws = connect(addr, &player, &game_id).await;
+    next(&mut player_ws).await;
+    let seen = call(&app, Method::GET, &game_uri, Some(&player), Value::Null).await;
+    assert_eq!(seen["storyteller_online"], false);
+
+    // Le conteur ouvre son écran : la table est prévenue
+    let mut storyteller_ws = connect(addr, &storyteller, &game_id).await;
+    assert_eq!(next(&mut storyteller_ws).await["type"], "subscribed");
+    assert_eq!(next(&mut player_ws).await, changed);
+    let seen = call(&app, Method::GET, &game_uri, Some(&player), Value::Null).await;
+    assert_eq!(seen["storyteller_online"], true);
+
+    // Le conteur ne reçoit pas son propre signal de présence
+    assert_silent(&mut storyteller_ws).await;
+
+    // Il ferme son écran : la table est prévenue
+    storyteller_ws.close(None).await.unwrap();
+    assert_eq!(next(&mut player_ws).await, changed);
+    let seen = call(&app, Method::GET, &game_uri, Some(&player), Value::Null).await;
+    assert_eq!(seen["storyteller_online"], false);
+}

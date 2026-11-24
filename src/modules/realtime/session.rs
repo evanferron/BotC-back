@@ -20,8 +20,8 @@ const HELLO_TIMEOUT: Duration = Duration::from_secs(10);
 const PING_INTERVAL: Duration = Duration::from_secs(25);
 
 pub(super) async fn run(mut socket: WebSocket, state: AppState) {
-    let game_id = match hello(&mut socket, &state).await {
-        Ok(game_id) => game_id,
+    let (game_id, user_id) = match hello(&mut socket, &state).await {
+        Ok(member) => member,
         Err(code) => {
             let _ = send(&mut socket, &ServerMessage::Error { code }).await;
             let _ = socket.send(Message::Close(None)).await;
@@ -30,14 +30,22 @@ pub(super) async fn run(mut socket: WebSocket, state: AppState) {
     };
 
     let hub = state.realtime.clone();
-    let signals = hub.subscribe(game_id);
-    relay(&mut socket, signals, &state, game_id).await;
-    // `signals` est détruit à la fin de `relay` : le canal peut être libéré
-    hub.release(game_id);
+    let mut connection = hub.connect(game_id, user_id);
+    // Présence : la table voit qui est en ligne (conteur déconnecté, joueurs absents)
+    if connection.came_online {
+        hub.publish(game_id);
+    }
+    // `subscribed` fait déjà tout recharger : les signaux arrivés d'ici là sont inutiles
+    while connection.signals.try_recv().is_ok() {}
+    relay(&mut socket, connection.signals, &state, game_id).await;
+    // Le `Receiver` est détruit à la fin de `relay`
+    if hub.disconnect(game_id, user_id) {
+        hub.publish(game_id);
+    }
 }
 
-/// Attend le `hello`, vérifie le token et l'appartenance à la partie.
-async fn hello(socket: &mut WebSocket, state: &AppState) -> Result<Uuid, ErrorCode> {
+/// Attend le `hello`, vérifie le token et l'appartenance à la partie : (partie, compte).
+async fn hello(socket: &mut WebSocket, state: &AppState) -> Result<(Uuid, Uuid), ErrorCode> {
     let text = loop {
         match tokio::time::timeout(HELLO_TIMEOUT, socket.recv()).await {
             Err(_) => return Err(ErrorCode::Unauthorized),
@@ -59,7 +67,7 @@ async fn hello(socket: &mut WebSocket, state: &AppState) -> Result<Uuid, ErrorCo
     load_game_for_member(&mut conn, game_id, claims.sub)
         .await
         .map_err(|e| e.code())?;
-    Ok(game_id)
+    Ok((game_id, claims.sub))
 }
 
 /// Relaie les signaux de la partie jusqu'à la fermeture.

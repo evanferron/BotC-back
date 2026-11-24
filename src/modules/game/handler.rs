@@ -51,9 +51,9 @@ pub async fn get_by_id(
     ValidatedPath(params): ValidatedPath<GameIdParams>,
 ) -> Result<Json<GameResponse>, ApiError> {
     let mut conn = state.pool.get().await?;
-    Ok(Json(
-        service::get_by_id(&mut conn, user.id, params.id).await?,
-    ))
+    let mut game = service::get_by_id(&mut conn, user.id, params.id).await?;
+    game.storyteller_online = state.realtime.is_online(game.id, game.storyteller_id);
+    Ok(Json(game))
 }
 
 #[utoipa::path(
@@ -147,12 +147,15 @@ pub async fn get_players(
     ValidatedPath(params): ValidatedPath<GameIdParams>,
 ) -> Result<Json<Vec<PlayerResponse>>, ApiError> {
     let mut conn = state.pool.get().await?;
-    Ok(Json(
-        service::get_players(&mut conn, user.id, params.id).await?,
-    ))
+    let mut players = service::get_players(&mut conn, user.id, params.id).await?;
+    for player in &mut players {
+        player.is_online = state.realtime.is_online(params.id, player.user_id);
+    }
+    Ok(Json(players))
 }
 
-/// Le joueur connecté quitte la partie (avant son lancement uniquement).
+/// Le joueur connecté quitte la partie. En cours de partie, sa place et son rôle restent au
+/// grimoire et le conteur agit pour lui.
 #[utoipa::path(
     post, path = "/games/{id}/leave", tag = "games",
     security(("bearer_auth" = [])),
