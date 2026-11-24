@@ -258,6 +258,18 @@ async fn seed_script(
         .execute(conn)
         .await?;
 
+    // Rôle retiré du script (ex. le Majordome) : détaché plutôt que supprimé, les parties passées
+    // le référencent encore
+    let kept: Vec<&str> = script.roles.iter().map(|r| r.id.as_str()).collect();
+    diesel::update(
+        roles::table
+            .filter(roles::script_id.eq(&script.id))
+            .filter(roles::id.ne_all(&kept)),
+    )
+    .set(roles::script_id.eq(None::<String>))
+    .execute(conn)
+    .await?;
+
     let new_roles: Vec<NewRole> = script
         .roles
         .iter()
@@ -363,7 +375,7 @@ mod tests {
     }
 
     #[test]
-    fn test_trouble_brewing_has_22_characters() {
+    fn test_trouble_brewing_has_21_characters() {
         let script = trouble_brewing();
         let count = |t: CharacterType| {
             script
@@ -372,9 +384,10 @@ mod tests {
                 .filter(|r| r.character_type == t)
                 .count()
         };
-        assert_eq!(script.roles.len(), 22);
+        // Le Majordome est retiré du jeu
+        assert_eq!(script.roles.len(), 21);
         assert_eq!(count(CharacterType::Townsfolk), 13);
-        assert_eq!(count(CharacterType::Outsider), 4);
+        assert_eq!(count(CharacterType::Outsider), 3);
         assert_eq!(count(CharacterType::Minion), 4);
         assert_eq!(count(CharacterType::Demon), 1);
     }
@@ -391,7 +404,6 @@ mod tests {
                 "chef",
                 "empath",
                 "fortune_teller",
-                "butler",
                 "spy"
             ]
         );
@@ -410,7 +422,6 @@ mod tests {
                 "empath",
                 "fortune_teller",
                 "undertaker",
-                "butler",
                 "spy"
             ]
         );

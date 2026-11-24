@@ -216,7 +216,7 @@ Feature: Jour et vote
 
     Scenario: La Vierge ne se déclenche qu'à sa première nomination
         Given "Bruno" a le rôle "virgin"
-        And "Alice" a le rôle "butler"
+        And "Alice" a le rôle "recluse"
         And le conteur termine la nuit sans mort
         And le conteur enregistre la nomination de "Bruno" par "Alice"
         And le conteur termine le jour

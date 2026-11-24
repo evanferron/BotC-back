@@ -20,6 +20,15 @@ pub struct DrawnCard {
     pub shown_role_id: Option<String>,
 }
 
+/// Le Baron n'est possible que si le script a assez d'Étrangers pour les deux qu'il ajoute.
+pub(super) fn baron_fits(roles: &[Role], template: &CompositionTemplate) -> bool {
+    let outsiders = roles
+        .iter()
+        .filter(|r| r.character_type == CharacterType::Outsider)
+        .count() as i32;
+    outsiders >= template.outsiders + template.townsfolk.min(2)
+}
+
 /// Nombre de Villageois et d'Étrangers : le Baron remplace deux Villageois par deux Étrangers.
 pub(super) fn good_counts(template: &CompositionTemplate, minions: &[String]) -> (i32, i32) {
     let shift = if minions.iter().any(|id| id == BARON) {
@@ -54,7 +63,12 @@ pub fn draw_composition<R: Rng + ?Sized>(
     };
 
     let demons = pick(of_type(CharacterType::Demon), template.demons, rng)?;
-    let minions = pick(of_type(CharacterType::Minion), template.minions, rng)?;
+    // Sans assez d'Étrangers pour lui, le Baron n'est pas tiré
+    let minion_pool: Vec<&Role> = of_type(CharacterType::Minion)
+        .into_iter()
+        .filter(|r| r.id != BARON || baron_fits(roles, template))
+        .collect();
+    let minions = pick(minion_pool, template.minions, rng)?;
 
     let (townsfolk_count, outsider_count) = good_counts(template, &minions);
 
@@ -148,7 +162,7 @@ pub(crate) mod tests {
             .iter()
             .map(|id| role(id, CharacterType::Townsfolk))
             .chain(
-                ["butler", "drunk", "recluse", "saint"]
+                ["drunk", "recluse", "saint"]
                     .iter()
                     .map(|id| role(id, CharacterType::Outsider)),
             )
@@ -251,6 +265,17 @@ pub(crate) mod tests {
             }
         }
         assert!(seen_drunk, "l'Ivrogne n'a jamais été tiré");
+    }
+
+    #[test]
+    fn test_baron_is_never_drawn_without_room_for_two_outsiders() {
+        // 9 joueurs : 2 Étrangers prévus, le Baron en voudrait 4, le script n'en a que 3
+        let roles = trouble_brewing();
+        for seed in 0..300 {
+            let mut rng = StdRng::seed_from_u64(seed);
+            let cards = draw_composition(&roles, &template(9, 5, 2, 1, 1), &mut rng).unwrap();
+            assert!(!cards.iter().any(|c| c.role_id == BARON), "seed {seed}");
+        }
     }
 
     #[test]

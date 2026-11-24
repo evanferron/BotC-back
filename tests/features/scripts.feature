@@ -33,9 +33,9 @@ Feature: Scripts
         And la réponse contient:
             | id   | trouble_brewing |
             | name | Trouble Brewing |
-        And le script compte 22 rôles
+        And le script compte 21 rôles
         And le script compte 13 rôles de type "Townsfolk"
-        And le script compte 4 rôles de type "Outsider"
+        And le script compte 3 rôles de type "Outsider"
         And le script compte 4 rôles de type "Minion"
         And le script compte 1 rôles de type "Demon"
 

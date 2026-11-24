@@ -1,7 +1,7 @@
 {
   "id": "trouble_brewing",
   "name": "Trouble Brewing",
-  "description": "Script de départ : 13 Villageois, 4 Étrangers, 4 Sbires, 1 Démon.",
+  "description": "Script de départ : 13 Villageois, 3 Étrangers, 4 Sbires, 1 Démon (sans le Majordome).",
   "roles": [
     {
       "id": "washerwoman",
@@ -114,18 +114,6 @@
       "name": "Maire",
       "character_type": "Townsfolk",
       "ability": "S'il ne reste que trois joueurs en vie et que la journée passe sans exécution, votre équipe gagne. Si vous deviez mourir la nuit, un autre joueur peut mourir à votre place."
-    },
-    {
-      "id": "butler",
-      "name": "Majordome",
-      "character_type": "Outsider",
-      "ability": "Chaque nuit, vous choisissez un maître (pas vous) : le lendemain, vous ne pouvez voter que si votre maître vote aussi.",
-      "first_night_order": 80,
-      "other_night_order": 90,
-      "first_night_action": "ChooseOnePlayer",
-      "other_night_action": "ChooseOnePlayer",
-      "first_night_reminder": "Le joueur choisi devient le maître du Majordome jusqu'à la nuit suivante.",
-      "other_night_reminder": "Le joueur choisi devient le maître du Majordome jusqu'à la nuit suivante."
     },
     {
       "id": "drunk",

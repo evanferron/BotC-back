@@ -5,7 +5,7 @@
 use crate::db::composition_template::model::CompositionTemplate;
 use crate::db::role::model::{CharacterType, Role};
 
-use super::draw::good_counts;
+use super::draw::{BARON, baron_fits, good_counts};
 use super::rules::ChosenCard;
 
 /// Composition conseillée : rôles de chaque type, du plus au moins souhaité.
@@ -24,8 +24,8 @@ const TROUBLE_BREWING: &[Preset] = &[
     Preset {
         id: "discovery",
         name: "Découverte",
-        description: "Pour une première partie : des rôles simples aux informations claires. \
-                      Ni Ivrogne, ni Reclus, ni Baron.",
+        description: "Pour une première partie : des rôles simples aux informations claires, \
+                      sans Ivrogne ni Baron.",
         townsfolk: &[
             "washerwoman",
             "librarian",
@@ -41,7 +41,7 @@ const TROUBLE_BREWING: &[Preset] = &[
             "virgin",
             "mayor",
         ],
-        outsiders: &["saint", "butler"],
+        outsiders: &["saint", "recluse"],
         minions: &["poisoner", "scarlet_woman", "spy"],
         demons: &["imp"],
     },
@@ -65,7 +65,7 @@ const TROUBLE_BREWING: &[Preset] = &[
             "soldier",
             "mayor",
         ],
-        outsiders: &["drunk", "recluse", "saint", "butler"],
+        outsiders: &["drunk", "recluse", "saint"],
         minions: &["poisoner", "scarlet_woman", "spy", "baron"],
         demons: &["imp"],
     },
@@ -89,7 +89,7 @@ const TROUBLE_BREWING: &[Preset] = &[
             "mayor",
             "soldier",
         ],
-        outsiders: &["drunk", "recluse", "saint", "butler"],
+        outsiders: &["drunk", "recluse", "saint"],
         minions: &["baron", "spy", "poisoner", "scarlet_woman"],
         demons: &["imp"],
     },
@@ -133,7 +133,14 @@ pub fn build_preset(
     };
 
     let demons = take(preset.demons, CharacterType::Demon, template.demons)?;
-    let minions = take(preset.minions, CharacterType::Minion, template.minions)?;
+    // Sans assez d'Étrangers pour lui, le Baron cède sa place au Sbire suivant
+    let minion_ids: Vec<&str> = preset
+        .minions
+        .iter()
+        .copied()
+        .filter(|id| *id != BARON || baron_fits(roles, template))
+        .collect();
+    let minions = take(&minion_ids, CharacterType::Minion, template.minions)?;
     let (townsfolk_count, outsider_count) = good_counts(template, &minions);
     let outsiders = take(preset.outsiders, CharacterType::Outsider, outsider_count)?;
     let townsfolk = take(preset.townsfolk, CharacterType::Townsfolk, townsfolk_count)?;
@@ -193,7 +200,7 @@ mod tests {
         let preset = &presets_for("trouble_brewing")[0];
         for (n, t, o, m, d) in TEMPLATES {
             let cards = build_preset(&roles, &template(n, t, o, m, d), preset).unwrap();
-            for confusing in ["drunk", "recluse", "baron"] {
+            for confusing in ["drunk", "baron"] {
                 assert!(
                     !cards.iter().any(|c| c.role_id == confusing),
                     "{confusing} à {n}"
