@@ -367,6 +367,12 @@ pub fn describe(
             )
         }
         "night_resolved" => line(Night, "Nuit résolue".into()),
+        "mayor_attacked" => line(
+            Night,
+            format!(
+                "Le Démon attaque le Maire ({}) : à vous de décider qui meurt",
+                ctx.player(&p["player_id"])
+            ),
         ),
 
         // Jour

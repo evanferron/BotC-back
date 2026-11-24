@@ -145,3 +145,50 @@ async fn when_storyteller_chooses_for(
         .await;
     assert_eq!(world.status, 204, "body : {}", world.body);
 }
+
+impl ApiWorld {
+    async fn decide_mayor(&mut self, decision: &str) {
+        let night = self.night_state().await;
+        let step_id = night["steps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["action_type"] == "mayor_bounce")
+            .and_then(|s| s["id"].as_str())
+            .expect("pas de décision pour le Maire")
+            .to_string();
+        let uri = format!(
+            "/api/games/{}/night/steps/{step_id}/resolve",
+            self.game_id()
+        );
+        let payload = serde_json::json!({ "decision": decision });
+        self.send_as("POST", &uri, Some("Conteur"), Some(payload))
+            .await;
+        assert_eq!(self.status, 204, "body : {}", self.body);
+    }
+}
+
+#[when("le conteur laisse mourir le Maire")]
+async fn when_mayor_dies(world: &mut ApiWorld) {
+    world.decide_mayor("Accepted").await;
+}
+
+#[when("le conteur décide que personne ne meurt")]
+async fn when_nobody_dies(world: &mut ApiWorld) {
+    world.decide_mayor("Ignored").await;
+}
+
+#[then("la nuit attend la décision du conteur pour le Maire")]
+async fn then_waits_mayor(world: &mut ApiWorld) {
+    let night = world.night_state().await;
+    assert_eq!(night["resolved"], false, "nuit : {night}");
+    assert_eq!(night["waiting_count"], 0, "nuit : {night}");
+    let step = night["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["action_type"] == "mayor_bounce")
+        .cloned()
+        .expect("pas de décision pour le Maire");
+    assert_eq!(step["status"], "Received", "étape : {step}");
+}
