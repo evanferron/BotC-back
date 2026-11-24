@@ -29,6 +29,7 @@ use crate::db::night_action::repository::NightActionRepository;
 use crate::db::player_message::model::{MessageKind, NewPlayerMessage};
 use crate::db::player_message::repository::PlayerMessageRepository;
 use crate::db::role::model::{ActionKind, Alignment, CharacterType, Role};
+use crate::modules::game::end::rules::scarlet_woman_takes_over;
 use crate::modules::game::night::effects::apply_choice;
 use crate::modules::game::night::info::{
     PairInfo, Seat, chef_info, empath_info, fortune_teller_info, pair_info, role_info,
@@ -674,11 +675,23 @@ async fn pass_the_demon(
                 .is_some_and(|r| r.character_type == CharacterType::Minion)
         })
         .collect();
-    let heir = minions
+    // La Femme écarlate en priorité s'il restait au moins cinq vivants (Démon compris) et
+    // qu'elle est en état d'agir ; sinon n'importe quel Sbire vivant, au choix du conteur (tiré)
+    let alive_before = players
+        .iter()
+        .filter(|p| p.is_alive && (!deaths.contains(&p.id) || p.id == old_imp.id))
+        .count();
+    let scarlet_woman = match minions
         .iter()
         .find(|p| p.role_id.as_deref() == Some(SCARLET_WOMAN))
-        .copied()
-        .or_else(|| minions.choose(&mut rand::rng()).copied());
+    {
+        Some(sw) if scarlet_woman_takes_over(alive_before) && !is_impaired(conn, sw.id).await? => {
+            Some(*sw)
+        }
+        _ => None,
+    };
+    // `ThreadRng` ne doit pas traverser un `.await`
+    let heir = scarlet_woman.or_else(|| minions.choose(&mut rand::rng()).copied());
     let Some(heir) = heir else {
         return Ok(());
     };
