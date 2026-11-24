@@ -98,7 +98,7 @@
     },
     {
       "id": "slayer",
-      "name": "Tueur",
+      "name": "Pourfendeur",
       "character_type": "Townsfolk",
       "ability": "Une fois par partie, pendant le jour, vous désignez publiquement un joueur : si c'est le Démon, il meurt.",
       "day_action": "ChooseOnePlayer"
