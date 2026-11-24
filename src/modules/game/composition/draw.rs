@@ -9,15 +9,34 @@ use crate::db::composition_template::model::CompositionTemplate;
 use crate::db::role::model::{CharacterType, Role};
 
 /// Rôle qui ajoute deux Étrangers à la place de deux Habitants.
-const BARON: &str = "baron";
+pub(super) const BARON: &str = "baron";
 /// Rôle qui se croit Habitant : il voit un Habitant qui n'est pas en jeu.
-const DRUNK: &str = "drunk";
+pub(super) const DRUNK: &str = "drunk";
 
 /// Une carte tirée : rôle réel et, s'il diffère, rôle vu par le joueur.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DrawnCard {
     pub role_id: String,
     pub shown_role_id: Option<String>,
+}
+
+/// Le Baron n'est possible que si le script a assez d'Étrangers pour les deux qu'il ajoute.
+pub(super) fn baron_fits(roles: &[Role], template: &CompositionTemplate) -> bool {
+    let outsiders = roles
+        .iter()
+        .filter(|r| r.character_type == CharacterType::Outsider)
+        .count() as i32;
+    outsiders >= template.outsiders + template.townsfolk.min(2)
+}
+
+/// Nombre de Villageois et d'Étrangers : le Baron remplace deux Villageois par deux Étrangers.
+pub(super) fn good_counts(template: &CompositionTemplate, minions: &[String]) -> (i32, i32) {
+    let shift = if minions.iter().any(|id| id == BARON) {
+        template.townsfolk.min(2)
+    } else {
+        0
+    };
+    (template.townsfolk - shift, template.outsiders + shift)
 }
 
 /// Tire une composition respectant la répartition `template` parmi les rôles du script.
@@ -44,14 +63,14 @@ pub fn draw_composition<R: Rng + ?Sized>(
     };
 
     let demons = pick(of_type(CharacterType::Demon), template.demons, rng)?;
-    let minions = pick(of_type(CharacterType::Minion), template.minions, rng)?;
+    // Sans assez d'Étrangers pour lui, le Baron n'est pas tiré
+    let minion_pool: Vec<&Role> = of_type(CharacterType::Minion)
+        .into_iter()
+        .filter(|r| r.id != BARON || baron_fits(roles, template))
+        .collect();
+    let minions = pick(minion_pool, template.minions, rng)?;
 
-    let (mut townsfolk_count, mut outsider_count) = (template.townsfolk, template.outsiders);
-    if minions.iter().any(|id| id == BARON) {
-        let shift = townsfolk_count.min(2);
-        townsfolk_count -= shift;
-        outsider_count += shift;
-    }
+    let (townsfolk_count, outsider_count) = good_counts(template, &minions);
 
     let outsiders = pick(of_type(CharacterType::Outsider), outsider_count, rng)?;
     let townsfolk = pick(of_type(CharacterType::Townsfolk), townsfolk_count, rng)?;
@@ -95,13 +114,13 @@ pub fn shuffled_positions<R: Rng + ?Sized>(count: usize, rng: &mut R) -> Vec<i32
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::db::role::model::{ActionKind, Alignment};
     use rand::SeedableRng;
     use rand::rngs::StdRng;
 
-    fn role(id: &str, character_type: CharacterType) -> Role {
+    pub(crate) fn role(id: &str, character_type: CharacterType) -> Role {
         Role {
             id: id.to_string(),
             script_id: Some("trouble_brewing".to_string()),
@@ -123,7 +142,7 @@ mod tests {
     }
 
     /// Les rôles de Trouble Brewing, sans les données de jeu.
-    fn trouble_brewing() -> Vec<Role> {
+    pub(crate) fn trouble_brewing() -> Vec<Role> {
         let townsfolk = [
             "washerwoman",
             "librarian",
@@ -143,7 +162,7 @@ mod tests {
             .iter()
             .map(|id| role(id, CharacterType::Townsfolk))
             .chain(
-                ["butler", "drunk", "recluse", "saint"]
+                ["drunk", "recluse", "saint"]
                     .iter()
                     .map(|id| role(id, CharacterType::Outsider)),
             )
@@ -156,7 +175,13 @@ mod tests {
             .collect()
     }
 
-    fn template(player_count: i32, t: i32, o: i32, m: i32, d: i32) -> CompositionTemplate {
+    pub(crate) fn template(
+        player_count: i32,
+        t: i32,
+        o: i32,
+        m: i32,
+        d: i32,
+    ) -> CompositionTemplate {
         CompositionTemplate {
             player_count,
             townsfolk: t,
@@ -240,6 +265,17 @@ mod tests {
             }
         }
         assert!(seen_drunk, "l'Ivrogne n'a jamais été tiré");
+    }
+
+    #[test]
+    fn test_baron_is_never_drawn_without_room_for_two_outsiders() {
+        // 9 joueurs : 2 Étrangers prévus, le Baron en voudrait 4, le script n'en a que 3
+        let roles = trouble_brewing();
+        for seed in 0..300 {
+            let mut rng = StdRng::seed_from_u64(seed);
+            let cards = draw_composition(&roles, &template(9, 5, 2, 1, 1), &mut rng).unwrap();
+            assert!(!cards.iter().any(|c| c.role_id == BARON), "seed {seed}");
+        }
     }
 
     #[test]

@@ -31,6 +31,19 @@ impl NominationRepository {
             .map_err(ApiError::from)
     }
 
+    /// Toutes les nominations d'une partie, toutes manches confondues.
+    pub async fn find_by_game(
+        conn: &mut AsyncPgConnection,
+        game_id: Uuid,
+    ) -> Result<Vec<Nomination>, ApiError> {
+        dsl::nominations
+            .filter(dsl::game_id.eq(game_id))
+            .order(dsl::created_at.asc())
+            .load::<Nomination>(conn)
+            .await
+            .map_err(ApiError::from)
+    }
+
     /// Insère une nomination.
     pub async fn create(
         conn: &mut AsyncPgConnection,

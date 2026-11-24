@@ -20,7 +20,7 @@ crate::impl_base_repository!(
 // ---------------------------------------------------------------------------
 
 impl GamePlayerRepository {
-    /// Joueur d'un compte dans une partie, s'il l'a rejointe.
+    /// Joueur d'un compte dans une partie, s'il l'a rejointe et ne l'a pas quittée.
     pub async fn find_by_game_and_user(
         conn: &mut AsyncPgConnection,
         game_id: Uuid,
@@ -29,6 +29,8 @@ impl GamePlayerRepository {
         dsl::game_players
             .filter(dsl::game_id.eq(game_id))
             .filter(dsl::user_id.eq(user_id))
+            // Un joueur parti n'est plus membre de la partie
+            .filter(dsl::left_at.is_null())
             .first::<GamePlayer>(conn)
             .await
             .optional()
@@ -48,7 +50,8 @@ impl GamePlayerRepository {
             .map_err(ApiError::from)
     }
 
-    /// Joueurs d'une partie avec le pseudo de leur compte, dans l'ordre d'arrivée.
+    /// Joueurs d'une partie avec le pseudo de leur compte, dans l'ordre de la table
+    /// (puis d'arrivée pour ceux qui n'ont pas encore de place).
     pub async fn find_by_game_with_pseudo(
         conn: &mut AsyncPgConnection,
         game_id: Uuid,
@@ -56,7 +59,11 @@ impl GamePlayerRepository {
         dsl::game_players
             .inner_join(users::table)
             .filter(dsl::game_id.eq(game_id))
-            .order((dsl::joined_at.asc(), dsl::id.asc()))
+            .order((
+                dsl::seat_position.asc(), // Postgres : NULL en dernier en ASC
+                dsl::joined_at.asc(),
+                dsl::id.asc(),
+            ))
             .select((GamePlayer::as_select(), users::pseudo))
             .load::<(GamePlayer, String)>(conn)
             .await
@@ -76,14 +83,18 @@ impl GamePlayerRepository {
             .map_err(ApiError::from)
     }
 
-    /// Joueurs d'une partie, dans l'ordre d'arrivée.
+    /// Joueurs d'une partie, dans l'ordre de la table (puis d'arrivée pour ceux sans place).
     pub async fn find_by_game(
         conn: &mut AsyncPgConnection,
         game_id: Uuid,
     ) -> Result<Vec<GamePlayer>, ApiError> {
         dsl::game_players
             .filter(dsl::game_id.eq(game_id))
-            .order((dsl::joined_at.asc(), dsl::id.asc()))
+            .order((
+                dsl::seat_position.asc(), // Postgres : NULL en dernier en ASC
+                dsl::joined_at.asc(),
+                dsl::id.asc(),
+            ))
             .load::<GamePlayer>(conn)
             .await
             .map_err(ApiError::from)

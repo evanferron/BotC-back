@@ -118,6 +118,9 @@ error_codes! {
     PseudoAlreadyUsed    => (CONFLICT, "Pseudo is already in use"),
     InvalidCurrentPassword => (FORBIDDEN, "Current password is incorrect"),
 
+    // --- Métier : scripts ---------------------------------------------------
+    ScriptNotFound       => (NOT_FOUND, "Script not found"),
+
     // --- Métier : parties ---------------------------------------------------
     GameNotFound         => (NOT_FOUND, "Game not found"),
     RoomCodeNotFound     => (NOT_FOUND, "No game with this room code"),
@@ -129,12 +132,28 @@ error_codes! {
     WrongPhase           => (CONFLICT, "This action is not possible in the current phase"),
     NotYourTurn          => (FORBIDDEN, "It is not your turn to pick"),
     CardNotAvailable     => (CONFLICT, "This card is not available"),
+    /// Composition injouable (nombre de cartes, rôle hors script ou en double, pas de Démon…).
+    InvalidComposition   => (UNPROCESSABLE_ENTITY, "This composition cannot be played"),
+    /// Aucune action du conteur à annuler.
+    NothingToUndo        => (CONFLICT, "There is no action to undo"),
+    /// Partie mise en pause par le conteur : rien n'avance jusqu'à la reprise.
+    GamePaused           => (CONFLICT, "The game is paused"),
 
     // --- Métier : nuit ------------------------------------------------------
     NightStepNotFound    => (NOT_FOUND, "Night step not found"),
     /// L'étape de nuit n'est pas dans un état qui permet l'action (ex. résoudre une étape terminée).
     InvalidStepState     => (CONFLICT, "This night step does not allow this action"),
     MessageNotFound      => (NOT_FOUND, "Message not found"),
+
+    // --- Métier : jour ------------------------------------------------------
+    NominationNotFound   => (NOT_FOUND, "Nomination not found"),
+    /// Nomination refusée : le joueur a déjà nommé ou été nommé aujourd'hui, ou un mort veut nommer.
+    NominationNotAllowed => (CONFLICT, "This nomination is not allowed"),
+    /// La nomination n'est pas dans un état qui permet l'action (ex. voter sur un vote clos).
+    InvalidNominationState => (CONFLICT, "This nomination does not allow this action"),
+    AlreadyVoted         => (CONFLICT, "This player has already voted"),
+    /// Joueur mort sans vote fantôme.
+    CannotVote           => (FORBIDDEN, "This player cannot vote"),
 }
 
 impl fmt::Display for ErrorCode {

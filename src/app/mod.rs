@@ -28,7 +28,9 @@ use crate::common::middlewares::rate_limit::rate_limit;
 use crate::common::middlewares::request_id::{X_REQUEST_ID, request_id};
 use crate::common::state::AppState;
 use crate::config::HttpConfig;
-use crate::modules::{auth, game, health, user};
+use crate::modules::game::table::guard::block_while_paused;
+use crate::modules::realtime::publish::publish_game_changes;
+use crate::modules::{auth, game, health, realtime, script, user};
 
 /// Routes des modules, montées sous `/api`, avec leur documentation OpenAPI.
 ///
@@ -38,7 +40,9 @@ fn api_router() -> OpenApiRouter<AppState> {
         .merge(health::routes())
         .merge(auth::routes())
         .merge(user::routes())
-        .merge(game::routes());
+        .merge(game::routes())
+        .merge(script::routes())
+        .merge(realtime::routes());
 
     OpenApiRouter::with_openapi(openapi::ApiDoc::openapi()).nest("/api", modules)
 }
@@ -53,6 +57,16 @@ pub fn build_app(state: AppState) -> Router {
     let http = state.config.http.clone();
     let (api, doc) = api_router().split_for_parts();
     let api = api
+        // Après la limite de débit : une requête refusée ne change rien
+        // Pause : refusée avant le handler, donc aucun signal publié
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            block_while_paused,
+        ))
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            publish_game_changes,
+        ))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             rate_limit,

@@ -22,6 +22,36 @@ questions ouvertes) et `docs/PLAN.md` (plan d'implémentation ; sa section « Mi
   journal (`game_events`).
 - `modules/game` : création, lobby (rejoindre par code, joueurs, quitter, exclure), lancement et distribution des
   cartes. Sous-module `modules/game/night` : moteur de nuit, messages du conteur, rôles du script.
+  Nuit automatique (`night/autopilot.rs`) : à la tombée de la nuit, tous les rôles qui choisissent reçoivent leur
+  demande en même temps ; à chaque réponse, les étapes sont traitées dans l'ordre du script jusqu'à la première
+  qui attend un joueur (poison et protection posés, Diable qui tue sauf Moine/Soldat, Diable qui se tue → un Sbire
+  hérite, informations calculées dans `night/info.rs` et envoyées, fausses si la capacité ne fonctionne pas).
+  Morts proposés (`night_death_proposed`), nuit résolue (`night_resolved`) ; le conteur lève le jour. Les étapes
+  `custom` restent manuelles. Fausse piste de la Diseuse tirée à la première nuit (`night/effects.rs`).
+  Sous-module `modules/game/day` : conseil, nominations, votes publics et définitifs (clôture automatique quand
+  tous ceux qui peuvent voter ont répondu), échafaud (seuil = moitié des vivants arrondie au-dessus, égalité =
+  personne), fin du jour (exécution puis nuit). Règles pures dans `day/rules.rs`, testées unitairement.
+  Sous-module `modules/game/composition` : composition choisie par le conteur pendant le lobby (`GET`/`PUT
+  …/composition`, liste vide = tirage au hasard au lancement). Seul l'injouable est refusé (`INVALID_COMPOSITION` :
+  nombre de cartes, rôle hors script ou en double, pas de Démon, rôle affiché de l'Ivrogne invalide) ; une
+  répartition inhabituelle reste le choix du conteur. Règles pures dans `composition/rules.rs`, tirage dans `draw.rs`.
+  Propositions non enregistrées : tirage (`POST …/composition/draw`) et compositions conseillées
+  (`GET …/composition/suggestions`), définies dans `presets.rs` comme des listes de rôles par ordre de préférence
+  et tronquées selon la répartition conseillée : une même composition vaut de 5 à 15 joueurs.
+  Sous-module `modules/game/grimoire` : état complet des joueurs pour le conteur et correction
+  (`PUT …/players/{player_id}/state`) : vie, vote fantôme, rôle réel, rôle affiché, rôle de façade
+  (`registered_role_id`, utilisé par la Vierge), équipe, note ; ordre de la table (`PUT …/seats`, liste complète
+  des joueurs dans le sens horaire, de la distribution à la fin). Les listes de joueurs suivent toujours cet
+  ordre (`seat_position`, puis arrivée). Le changement de phase libre (`PUT /games/{id}`)
+  n'existe plus : chaque transition passe par une action dédiée.
+  Statuts du conteur (`modules/game/tokens.rs`, table `player_tokens`) : empoisonné, ivre, protégé, fausse piste,
+  marqué ; posés via le champ `tokens` de la correction, visibles du seul conteur. Empoisonné et ivre neutralisent la
+  Vierge et le Maire ; le poison et la protection tombent à l'entrée de la nuit suivante (`tokens_expired`).
+  Sous-module `modules/game/end` : fin déclarée par le conteur (`POST /end`, `winner` + `reason`, rejouable sur
+  une partie terminée pour changer le camp) et récapitulatif (`GET /summary`, refusé avant la fin : aucun rôle ne
+  doit fuiter en cours de partie). Une partie `ENDED` refuse toute action de jeu, sauf ce changement de camp.
+- `modules/script` : catalogue en lecture seule (`GET /scripts`, `GET /scripts/{id}`), sans lien avec une partie :
+  il ne peut donc pas révéler une composition. Le front s'en sert pour la liste des rôles, hors partie comme en partie.
   Pas encore de jour/vote côté API, ni de temps réel (WebSocket).
 - Scripts et rôles : `data/scripts/*.json`, embarqués (`include_str!`) et synchronisés en base par `src/seed/`
   au démarrage du serveur (`app/server.rs`), par `cargo run --bin seed` et au début des tests.
@@ -34,6 +64,8 @@ questions ouvertes) et `docs/PLAN.md` (plan d'implémentation ; sa section « Mi
   et garde `Serialize, Deserialize, ToSchema` (ce sont des valeurs partagées avec les DTO).
 - **Règles du jeu** : ne pas les inventer (voir `docs/PRODUCT.md`, sinon demander). Les données de rôles vivent
   dans `data/scripts/`, pas dans du code éparpillé ; le moteur de nuit ne calcule aucun effet de rôle.
+  **Exception décidée le 21/11/2026 :** la Vierge et le Maire sont appliqués automatiquement, uniquement dans
+  `modules/game/day/rules.rs`. Le conteur peut les neutraliser (`suppress_abilities`, rôle empoisonné).
 - **`night` est un sous-module de `game`** et non un module à part : il partage l'accès à la partie
   (`find_membership`, `require_storyteller`…) et le journal (`log_event`) de `game::service`, et `game` crée les
   étapes de la première nuit. Toute nouvelle phase (jour, vote) suit le même modèle (`modules/game/<phase>/`).

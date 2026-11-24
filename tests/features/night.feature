@@ -6,8 +6,14 @@ Feature: Moteur de nuit
         And les comptes "Conteur", "Alice", "Bruno", "Chloe", "David", "Emilie" existent
         And "Conteur" a créé une partie de 5 joueurs
         And "Alice", "Bruno", "Chloe", "David", "Emilie" rejoignent la partie
+        # Aucun rôle ne choisit ni n'apprend quoi que ce soit la première nuit : les étapes testées
+        # sont ajoutées à la main
+        And le conteur choisit la composition "imp", "baron", "monk", "soldier", "mayor"
         And "Conteur" a lancé la partie
         And toutes les cartes sont choisies
+        # Bruno, qui meurt dans les scénarios, n'est jamais le Démon : la partie continue
+        And "Emilie" a le rôle "imp"
+        And "Bruno" a le rôle "monk"
 
 
     # ============================================================================

@@ -6,8 +6,11 @@ use utoipa_axum::routes;
 
 use crate::common::state::AppState;
 
+pub mod autopilot;
 pub mod dto;
+pub mod effects;
 pub mod handler;
+pub mod info;
 pub mod plan;
 pub mod service;
 

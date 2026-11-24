@@ -47,6 +47,21 @@ Le schéma a été créé avant d'implémenter les étapes. Là où le plan ci-d
   - Le conteur peut « choisir à la place » : `resolve` avec `Modified` fonctionne aussi depuis `WAITING_PLAYER`.
   - Routes en plus : `GET /games/{id}/messages`, `POST /games/{id}/messages/{message_id}/read`, `GET /games/{id}/roles`.
   - Restent à faire : `PUT /players/{player_id}/state` et `POST /status` (corrections).
+- **Étape 4 faite (24/11/2026), en plus simple que prévu** : module `modules/realtime`. Le WebSocket ne pousse que des
+  **signaux sans donnée** (`game_changed`) ; le client recharge alors ses vues par les GET REST existants, qui filtrent
+  déjà selon le lecteur. Écarts avec le plan ci-dessous :
+  - Pas d'événements typés, de `snapshot`, de `GET /state` ni de file par destinataire : rien de caché ne transite par le
+    WebSocket, donc aucun filtre à oublier. Le « snapshot » à la reconnexion = le client recharge tout à l'abonnement.
+  - Un canal `broadcast` par partie (`RealtimeHub`), en mémoire. Signal en retard (`Lagged`) = un seul `game_changed`.
+  - Publication par une couche HTTP (`realtime::publish`) après toute requête `POST/PUT/PATCH/DELETE` réussie sous
+    `/api/games/{id}/…` ; seul `POST /games/join` publie lui-même (pas d'id dans le chemin).
+  - Pas de ticket : `GET /api/ws`, puis premier message `{"type":"hello","token","game_id"}` dans les 10 s (le token ne
+    passe jamais dans l'URL). Pas de vérification d'`Origin` : l'authentification ne repose sur aucun cookie, une page
+    tierce ne peut donc pas se faire passer pour le joueur.
+  - Ping toutes les 25 s ; l'arrêt du serveur ferme les WebSockets ; `tests/realtime.rs` vérifie sur un vrai serveur
+    qu'une connexion survit au `TimeoutLayer`.
+  - Limite connue : le moment des signaux révèle qu'*une* action vient d'avoir lieu (jamais laquelle ni par qui), visible
+    seulement en inspectant le réseau.
 
 ## Migration vers le nouveau template (20/11/2026)
 
@@ -109,9 +124,9 @@ Toutes les actions passent par des endpoints REST. Le WebSocket ne fait que pous
 - On réutilise les extracteurs, les erreurs, Swagger, le rate limiting et Cucumber.
 - Il n'y a pas de protocole de commandes WS à écrire ni de rate limiting par message.
 
-### Une file d'envoi par destinataire
+### Des signaux, pas des données
 
-Chaque connexion a sa propre file (`mpsc`). Publier un événement revient à nommer explicitement son ou ses destinataires, au lieu de filtrer un canal commun : un oubli de filtre ne peut donc pas révéler un rôle.
+Le WebSocket ne transporte que « la partie X a changé ». Chaque écran recharge ses données par l'API REST, qui filtre selon le lecteur : aucun rôle ni information de nuit ne passe par le WebSocket, donc aucun filtre à oublier. (Remplace la file `mpsc` par destinataire initialement prévue.)
 
 ### Une vue par type de lecteur
 

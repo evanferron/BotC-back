@@ -6,7 +6,7 @@ use crate::common::pagination::{PaginatedResponse, PaginationParams, PaginationQ
 use crate::common::state::AppState;
 use crate::modules::game::dto::{
     CreateGameRequest, DistributionResponse, GameResponse, JoinGameRequest, JoinGameResponse,
-    PickCardRequest, PickCardResponse, PlayerResponse, UpdateGameRequest,
+    PickCardRequest, PickCardResponse, PlayerResponse,
 };
 use crate::modules::game::params::{GameCardParams, GameIdParams, GamePlayerParams};
 use crate::modules::game::service;
@@ -51,9 +51,9 @@ pub async fn get_by_id(
     ValidatedPath(params): ValidatedPath<GameIdParams>,
 ) -> Result<Json<GameResponse>, ApiError> {
     let mut conn = state.pool.get().await?;
-    Ok(Json(
-        service::get_by_id(&mut conn, user.id, params.id).await?,
-    ))
+    let mut game = service::get_by_id(&mut conn, user.id, params.id).await?;
+    game.storyteller_online = state.realtime.is_online(game.id, game.storyteller_id);
+    Ok(Json(game))
 }
 
 #[utoipa::path(
@@ -75,32 +75,6 @@ pub async fn create(
     let mut conn = state.pool.get().await?;
     let item = service::create(&mut conn, user.id, payload).await?;
     Ok((StatusCode::CREATED, Json(item)))
-}
-
-#[utoipa::path(
-    put, path = "/games/{id}", tag = "games",
-    security(("bearer_auth" = [])),
-    params(("id" = uuid::Uuid, Path, description = "UUID du game")),
-    request_body = UpdateGameRequest,
-    responses(
-        (status = 200, body = GameResponse),
-        (status = 400, body = ErrorResponse),
-        (status = 401, body = ErrorResponse),
-        (status = 422, description = "Données invalides (VALIDATION_FAILED)", body = ErrorResponse),
-        (status = 403, body = ErrorResponse),
-        (status = 404, body = ErrorResponse),
-    )
-)]
-pub async fn update(
-    State(state): State<AppState>,
-    user: AuthUser,
-    ValidatedPath(params): ValidatedPath<GameIdParams>,
-    ValidatedJson(payload): ValidatedJson<UpdateGameRequest>,
-) -> Result<Json<GameResponse>, ApiError> {
-    let mut conn = state.pool.get().await?;
-    Ok(Json(
-        service::update(&mut conn, user.id, params.id, payload).await?,
-    ))
 }
 
 #[utoipa::path(
@@ -149,7 +123,10 @@ pub async fn join(
     ValidatedJson(payload): ValidatedJson<JoinGameRequest>,
 ) -> Result<Json<JoinGameResponse>, ApiError> {
     let mut conn = state.pool.get().await?;
-    Ok(Json(service::join(&mut conn, user.id, payload).await?))
+    let joined = service::join(&mut conn, user.id, payload).await?;
+    // Pas d'id de partie dans le chemin : la couche de publication ne la voit pas
+    state.realtime.publish(joined.game.id);
+    Ok(Json(joined))
 }
 
 /// Joueurs de la partie, dans l'ordre d'arrivée (vue publique, sans rôle).
@@ -170,12 +147,15 @@ pub async fn get_players(
     ValidatedPath(params): ValidatedPath<GameIdParams>,
 ) -> Result<Json<Vec<PlayerResponse>>, ApiError> {
     let mut conn = state.pool.get().await?;
-    Ok(Json(
-        service::get_players(&mut conn, user.id, params.id).await?,
-    ))
+    let mut players = service::get_players(&mut conn, user.id, params.id).await?;
+    for player in &mut players {
+        player.is_online = state.realtime.is_online(params.id, player.user_id);
+    }
+    Ok(Json(players))
 }
 
-/// Le joueur connecté quitte la partie (avant son lancement uniquement).
+/// Le joueur connecté quitte la partie. En cours de partie, sa place et son rôle restent au
+/// grimoire et le conteur agit pour lui.
 #[utoipa::path(
     post, path = "/games/{id}/leave", tag = "games",
     security(("bearer_auth" = [])),
@@ -185,7 +165,7 @@ pub async fn get_players(
         (status = 400, body = ErrorResponse),
         (status = 401, body = ErrorResponse),
         (status = 404, body = ErrorResponse),
-        (status = 409, description = "Partie lancée, ou conteur de la partie", body = ErrorResponse),
+        (status = 409, description = "Distribution en cours, partie finie, ou conteur de la partie", body = ErrorResponse),
     )
 )]
 pub async fn leave(
@@ -198,7 +178,7 @@ pub async fn leave(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Le conteur exclut un joueur (avant le lancement uniquement).
+/// Le conteur exclut un joueur. En cours de partie, sa place et son rôle restent au grimoire.
 #[utoipa::path(
     delete, path = "/games/{id}/players/{player_id}", tag = "games",
     security(("bearer_auth" = [])),
@@ -212,7 +192,7 @@ pub async fn leave(
         (status = 401, body = ErrorResponse),
         (status = 403, description = "Réservé au conteur", body = ErrorResponse),
         (status = 404, body = ErrorResponse),
-        (status = 409, description = "Partie déjà lancée", body = ErrorResponse),
+        (status = 409, description = "Distribution en cours ou partie finie (WRONG_PHASE)", body = ErrorResponse),
     )
 )]
 pub async fn kick_player(

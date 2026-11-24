@@ -36,6 +36,8 @@ pub struct ApiWorld {
     pub player_ids: HashMap<String, String>,
     /// Étape de nuit suivie par le scénario
     pub step_id: Option<String>,
+    /// Nomination suivie par le scénario (day_steps.rs)
+    pub nomination_id: Option<String>,
 }
 
 impl ApiWorld {
@@ -51,6 +53,7 @@ impl ApiWorld {
             room_code: None,
             player_ids: HashMap::new(),
             step_id: None,
+            nomination_id: None,
         }
     }
 

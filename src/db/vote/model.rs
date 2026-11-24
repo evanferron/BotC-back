@@ -30,4 +30,5 @@ pub struct NewVote {
     pub nomination_id: Uuid,
     pub voter_id: Uuid,
     pub is_yes: bool,
+    pub used_ghost_vote: bool,
 }

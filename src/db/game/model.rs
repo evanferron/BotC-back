@@ -25,6 +25,10 @@ pub struct Game {
     pub winner: Option<Alignment>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    /// Raison de la fin, annoncée avec le camp vainqueur.
+    pub end_reason: Option<String>,
+    /// Mise en pause par le conteur : rien n'avance tant qu'elle n'a pas repris.
+    pub paused_at: Option<DateTime<Utc>>,
 }
 
 /// Modèle pour les insertions (INSERT INTO).
@@ -51,6 +55,9 @@ pub struct GameChangeset {
     pub player_count: Option<i32>,
     pub current_round: Option<i32>,
     pub winner: Option<Option<Alignment>>,
+    pub end_reason: Option<Option<String>>,
+    pub paused_at: Option<Option<DateTime<Utc>>>,
+    pub storyteller_id: Option<Uuid>,
 }
 
 /// Phase de la partie (enum PostgreSQL `game_status`), dans l'ordre du déroulé.

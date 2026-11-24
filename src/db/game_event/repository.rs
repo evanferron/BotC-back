@@ -30,6 +30,20 @@ impl GameEventRepository {
             .map_err(ApiError::from)
     }
 
+    /// Événements d'une partie qui n'ont pas été défaits par une annulation, dans l'ordre.
+    pub async fn find_active_by_game(
+        conn: &mut AsyncPgConnection,
+        game_id: Uuid,
+    ) -> Result<Vec<GameEvent>, ApiError> {
+        dsl::game_events
+            .filter(dsl::game_id.eq(game_id))
+            .filter(dsl::is_undone.eq(false))
+            .order(dsl::seq.asc())
+            .load::<GameEvent>(conn)
+            .await
+            .map_err(ApiError::from)
+    }
+
     /// Prochain numéro d'ordre pour une partie.
     /// À appeler dans la transaction de l'action, après le verrou sur la ligne `games`
     /// (`SELECT ... FOR UPDATE`), sinon deux actions simultanées obtiendraient le même `seq`.

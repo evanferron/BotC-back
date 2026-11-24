@@ -47,6 +47,7 @@ impl GameRepository {
         Self::find_paginated_by(conn, params, || {
             let joined_games = game_players::table
                 .filter(game_players::user_id.eq(user_id))
+                .filter(game_players::left_at.is_null())
                 .select(game_players::game_id);
             Box::new(
                 dsl::storyteller_id

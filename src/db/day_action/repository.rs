@@ -31,6 +31,21 @@ impl DayActionRepository {
             .map_err(ApiError::from)
     }
 
+    /// Actions de jour d'un joueur, toutes manches confondues.
+    pub async fn find_by_actor(
+        conn: &mut AsyncPgConnection,
+        game_id: Uuid,
+        actor_id: Uuid,
+    ) -> Result<Vec<DayAction>, ApiError> {
+        dsl::day_actions
+            .filter(dsl::game_id.eq(game_id))
+            .filter(dsl::actor_id.eq(actor_id))
+            .order(dsl::created_at.asc())
+            .load::<DayAction>(conn)
+            .await
+            .map_err(ApiError::from)
+    }
+
     /// Insère une action de jour.
     pub async fn create(
         conn: &mut AsyncPgConnection,

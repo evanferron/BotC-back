@@ -126,6 +126,10 @@ diesel::table! {
         seat_position -> Nullable<Int4>,
         pick_order -> Nullable<Int4>,
         joined_at -> Timestamptz,
+        #[max_length = 50]
+        registered_role_id -> Nullable<Varchar>,
+        storyteller_note -> Nullable<Text>,
+        left_at -> Nullable<Timestamptz>,
     }
 }
 
@@ -147,6 +151,8 @@ diesel::table! {
         winner -> Nullable<Alignment>,
         created_at -> Timestamptz,
         updated_at -> Timestamptz,
+        end_reason -> Nullable<Text>,
+        paused_at -> Nullable<Timestamptz>,
     }
 }
 
@@ -174,6 +180,7 @@ diesel::table! {
         storyteller_note -> Nullable<Text>,
         created_at -> Timestamptz,
         resolved_at -> Nullable<Timestamptz>,
+        effects_applied -> Bool,
     }
 }
 

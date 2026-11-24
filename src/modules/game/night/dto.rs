@@ -4,6 +4,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 use validator::Validate;
 
+use crate::db::game::model::GameStatus;
 use crate::db::night_action::model::ActionStatus;
 use crate::db::player_message::model::{MessageKind, PlayerMessage};
 use crate::db::role::model::ActionKind;
@@ -51,6 +52,12 @@ pub struct NightResponse {
     pub steps: Vec<NightStepResponse>,
     /// Rôles bluff du Démon (tirés à la première nuit).
     pub demon_bluffs: Vec<RoleSummary>,
+    /// Toutes les étapes sont traitées : le conteur peut lever le jour.
+    pub resolved: bool,
+    /// Morts calculés par la nuit automatique, à confirmer au lever du jour.
+    pub proposed_deaths: Vec<Uuid>,
+    /// Joueurs dont la nuit attend encore le choix.
+    pub waiting_count: usize,
 }
 
 /// Choix d'un joueur, selon le gabarit de l'étape.
@@ -110,6 +117,8 @@ pub struct EndNightRequest {
 pub struct EndNightResponse {
     /// Étapes laissées sans suite, passées automatiquement.
     pub skipped_step_ids: Vec<Uuid>,
+    /// `Day`, ou `Ended` si la partie s'arrête à l'aube (Démon mort, deux vivants).
+    pub game_status: GameStatus,
 }
 
 // ---------------------------------------------------------------------------

@@ -1,6 +1,8 @@
 //! Moteur de nuit : le conteur déroule les réveils, les joueurs répondent, rien n'est public
 //! avant le lever du jour.
 
+use crate::modules::game::end::service::finish_if_over;
+use crate::modules::game::undo::take_snapshot;
 use std::collections::HashMap;
 
 use diesel_async::{AsyncConnection, AsyncPgConnection};
@@ -24,11 +26,13 @@ use crate::db::repository::prelude::*;
 use crate::db::role::model::{ActionKind, CharacterType, Role};
 use crate::db::role::repository::RoleRepository;
 use crate::modules::game::dto::RoleSummary;
+use crate::modules::game::night::autopilot::{advance, open_night, progress};
 use crate::modules::game::night::dto::{
     AddStepRequest, EndNightRequest, EndNightResponse, MessageResponse, NightPromptResponse,
     NightResponse, NightStepResponse, PromptResponse, ResolveStepRequest, SendMessageRequest,
     StepActor, StepChoice, StepDecision,
 };
+use crate::modules::game::night::effects::{apply_choice, draw_red_herring};
 use crate::modules::game::night::plan::{
     CUSTOM_STEP, DEMON_INFO, MINION_INFO, draw_demon_bluffs, plan_night,
 };
@@ -36,6 +40,7 @@ use crate::modules::game::service::{
     Membership, find_membership, game_not_found, load_game_for_member, load_roles, log_event,
     log_public_event, require_storyteller,
 };
+use crate::modules::game::tokens::expire_at_dusk;
 
 fn is_night(status: GameStatus) -> bool {
     matches!(status, GameStatus::FirstNight | GameStatus::Night)
@@ -179,7 +184,11 @@ fn validate_choice(
 
 /// Crée les étapes de la nuit `game.current_round`. À la première nuit, tire aussi les rôles
 /// bluff du Démon. À appeler dans la transaction qui fait entrer la partie dans la nuit.
-pub async fn create_night_steps(conn: &mut AsyncPgConnection, game: &Game) -> Result<(), ApiError> {
+pub async fn create_night_steps(
+    conn: &mut AsyncPgConnection,
+    game: &Game,
+    user_id: Uuid,
+) -> Result<(), ApiError> {
     let first_night = game.status == GameStatus::FirstNight;
     let roles = RoleRepository::find_by_script(conn, &game.script_id).await?;
     let players = GamePlayerRepository::find_by_game(conn, game.id).await?;
@@ -215,7 +224,10 @@ pub async fn create_night_steps(conn: &mut AsyncPgConnection, game: &Game) -> Re
             .collect();
         DemonBluffRepository::create_many(conn, new_bluffs).await?;
     }
-    Ok(())
+    if first_night {
+        draw_red_herring(conn, game, &players, user_id).await?;
+    }
+    open_night(conn, game, user_id).await
 }
 
 // ---------------------------------------------------------------------------
@@ -286,16 +298,20 @@ pub async fn get_night(
         .filter_map(|b| roles.get(&b.role_id).map(RoleSummary::from))
         .collect();
 
+    let progress = progress(conn, &game).await?;
     Ok(NightResponse {
         round: game.current_round,
         is_first_night,
         steps,
         demon_bluffs,
+        resolved: progress.resolved,
+        proposed_deaths: progress.proposed_deaths,
+        waiting_count: progress.waiting_count,
     })
 }
 
 /// Envoie les informations d'équipe : alliés et Démon aux Sbires, Sbires et bluffs au Démon.
-async fn send_team_info(
+pub(crate) async fn send_team_info(
     conn: &mut AsyncPgConnection,
     game: &Game,
     step: &NightAction,
@@ -384,6 +400,7 @@ pub async fn activate_step(
 ) -> Result<(), ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let game = lock_game_as_storyteller(conn, id, user_id, "run the night").await?;
+        take_snapshot(conn, &game, "Étape de nuit lancée").await?;
         if !is_night(game.status) {
             return Err(not_night());
         }
@@ -429,7 +446,7 @@ pub async fn activate_step(
             },
         )
         .await?;
-        Ok(())
+        advance(conn, &game, user_id).await
     })
     .await
 }
@@ -467,6 +484,7 @@ pub async fn resolve_step(
 ) -> Result<(), ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let game = lock_game_as_storyteller(conn, id, user_id, "run the night").await?;
+        take_snapshot(conn, &game, "Décision sur une étape de nuit").await?;
         if !is_night(game.status) {
             return Err(not_night());
         }
@@ -528,8 +546,16 @@ pub async fn resolve_step(
         }
 
         close_prompt(conn, &game, &step, user_id).await?;
+        let effect_target = match payload.decision {
+            StepDecision::Accepted => Some(step.target_id),
+            StepDecision::Modified => Some(changeset.target_id.flatten()),
+            StepDecision::Ignored => Some(None),
+        };
         NightActionRepository::update(conn, step.id, changeset).await?;
-        Ok(())
+        if let Some(target) = effect_target {
+            apply_choice(conn, &game, &step, target, user_id).await?;
+        }
+        advance(conn, &game, user_id).await
     })
     .await
 }
@@ -543,6 +569,7 @@ pub async fn skip_step(
 ) -> Result<(), ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let game = lock_game_as_storyteller(conn, id, user_id, "run the night").await?;
+        take_snapshot(conn, &game, "Étape de nuit passée").await?;
         if !is_night(game.status) {
             return Err(not_night());
         }
@@ -566,7 +593,7 @@ pub async fn skip_step(
             },
         )
         .await?;
-        Ok(())
+        advance(conn, &game, user_id).await
     })
     .await
 }
@@ -580,6 +607,7 @@ pub async fn add_step(
 ) -> Result<(), ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let game = lock_game_as_storyteller(conn, id, user_id, "run the night").await?;
+        take_snapshot(conn, &game, "Étape de nuit ajoutée").await?;
         if !is_night(game.status) {
             return Err(not_night());
         }
@@ -622,6 +650,7 @@ pub async fn end_night(
 ) -> Result<EndNightResponse, ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let game = lock_game_as_storyteller(conn, id, user_id, "end the night").await?;
+        take_snapshot(conn, &game, "Lever du jour").await?;
         if !is_night(game.status) {
             return Err(not_night());
         }
@@ -704,7 +733,15 @@ pub async fn end_night(
             .await?;
         }
 
-        Ok(EndNightResponse { skipped_step_ids })
+        // Démon mort ou deux vivants : la partie s'arrête à l'aube
+        let game_status = match finish_if_over(conn, &game, user_id).await? {
+            Some(ended) => ended.status,
+            None => game.status,
+        };
+        Ok(EndNightResponse {
+            skipped_step_ids,
+            game_status,
+        })
     })
     .await
 }
@@ -717,31 +754,57 @@ pub async fn start_night(
 ) -> Result<(), ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let game = lock_game_as_storyteller(conn, id, user_id, "start the night").await?;
+        take_snapshot(conn, &game, "Tombée de la nuit").await?;
         if !matches!(game.status, GameStatus::Day | GameStatus::Council) {
             return Err(ApiError::new(ErrorCode::WrongPhase)
                 .with_detail("The night can only start during the day"));
         }
-        let game = GameRepository::update(
-            conn,
-            game.id,
-            GameChangeset {
-                status: Some(GameStatus::Night),
-                current_round: Some(game.current_round + 1),
-                ..Default::default()
-            },
-        )
-        .await?;
-        create_night_steps(conn, &game).await?;
-        log_public_event(
-            conn,
-            &game,
-            "night_started",
-            user_id,
-            serde_json::json!({ "round": game.current_round }),
-        )
-        .await
+        enter_night(conn, game, user_id).await.map(|_| ())
     })
     .await
+}
+
+/// Passe la partie à la nuit suivante : nouvelle manche et nouvelles étapes.
+/// À appeler dans la transaction de l'action, partie verrouillée (fin du jour, Vierge…).
+pub(crate) async fn enter_night(
+    conn: &mut AsyncPgConnection,
+    game: Game,
+    user_id: Uuid,
+) -> Result<Game, ApiError> {
+    let game = GameRepository::update(
+        conn,
+        game.id,
+        GameChangeset {
+            status: Some(GameStatus::Night),
+            current_round: Some(game.current_round + 1),
+            ..Default::default()
+        },
+    )
+    .await?;
+    create_night_steps(conn, &game, user_id).await?;
+    // Le poison et la protection de la veille tombent : l'Empoisonneur et le Moine rechoisissent
+    let expired = expire_at_dusk(conn, game.id).await?;
+    if expired > 0 {
+        log_event(
+            conn,
+            &game,
+            "tokens_expired",
+            EventAudience::Storyteller,
+            None,
+            user_id,
+            serde_json::json!({ "count": expired }),
+        )
+        .await?;
+    }
+    log_public_event(
+        conn,
+        &game,
+        "night_started",
+        user_id,
+        serde_json::json!({ "round": game.current_round }),
+    )
+    .await?;
+    Ok(game)
 }
 
 // ---------------------------------------------------------------------------
@@ -807,6 +870,8 @@ pub async fn respond(
             },
         )
         .await?;
+        // L'effet s'applique dès la réponse : le conteur n'a rien à reporter
+        apply_choice(conn, &game, &step, target, user_id).await?;
         log_event(
             conn,
             &game,
@@ -822,7 +887,9 @@ pub async fn respond(
                 "target_role_id": role,
             }),
         )
-        .await
+        .await?;
+        // La nuit avance seule : effets, informations, morts
+        advance(conn, &game, user_id).await
     })
     .await
 }
@@ -841,9 +908,13 @@ pub async fn send_message(
 ) -> Result<MessageResponse, ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
         let game = lock_game_as_storyteller(conn, id, user_id, "send a message").await?;
-        if matches!(game.status, GameStatus::Lobby | GameStatus::Distribution) {
+        take_snapshot(conn, &game, "Information envoyée").await?;
+        if matches!(
+            game.status,
+            GameStatus::Lobby | GameStatus::Distribution | GameStatus::Ended
+        ) {
             return Err(ApiError::new(ErrorCode::WrongPhase)
-                .with_detail("Messages can only be sent once the game has started"));
+                .with_detail("Messages can only be sent while the game is being played"));
         }
         let players = GamePlayerRepository::find_by_game(conn, game.id).await?;
         if !players.iter().any(|p| p.id == recipient_id) {

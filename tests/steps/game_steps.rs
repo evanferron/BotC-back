@@ -10,7 +10,7 @@ const PASSWORD: &str = "securepass";
 // ---------------------------------------------------------------------------
 
 impl ApiWorld {
-    fn game_id(&self) -> String {
+    pub(super) fn game_id(&self) -> String {
         self.game_id.clone().expect("Aucune partie créée")
     }
 
@@ -19,7 +19,7 @@ impl ApiWorld {
     }
 
     /// Envoie une requête, avec le token du compte si `pseudo` est fourni.
-    async fn send_as(
+    pub(super) async fn send_as(
         &mut self,
         method: &str,
         uri: &str,
@@ -73,15 +73,16 @@ async fn given_game_created(world: &mut ApiWorld, pseudo: String, player_count: 
     world.room_code = world.body["room_code"].as_str().map(str::to_string);
 }
 
-/// Le conteur passe la partie en distribution (le lancement réel arrive à l'étape 5 du plan).
+/// Passe la partie en distribution directement en base, sans table complète
+/// (le lancement réel est couvert par « {string} a lancé la partie »).
 #[given("la partie est lancée")]
 async fn given_game_started(world: &mut ApiWorld) {
-    let uri = format!("/api/games/{}", world.game_id());
-    let payload = serde_json::json!({ "status": "Distribution" });
+    let game_id = world.game_id();
     world
-        .send_as("PUT", &uri, Some("Conteur"), Some(payload))
+        .sql(format!(
+            "UPDATE games SET status = 'DISTRIBUTION' WHERE id = '{game_id}'"
+        ))
         .await;
-    assert_eq!(world.status, 200, "lancement : {}", world.body);
 }
 
 // ---------------------------------------------------------------------------
@@ -143,6 +144,7 @@ async fn when_leave(world: &mut ApiWorld, pseudo: String) {
     world.send_as("POST", &uri, Some(&pseudo), None).await;
 }
 
+#[given(expr = "{string} exclut {string}")]
 #[when(expr = "{string} exclut {string}")]
 async fn when_kick(world: &mut ApiWorld, actor: String, target: String) {
     let player_id = world
@@ -352,6 +354,7 @@ async fn when_all_pick(world: &mut ApiWorld) {
     }
 }
 
+#[given(expr = "la partie est en {string}")]
 #[then(expr = "la partie est en {string}")]
 async fn then_game_status(world: &mut ApiWorld, expected: String) {
     let uri = format!("/api/games/{}", world.game_id());
@@ -410,7 +413,7 @@ async fn then_sees_own_role(world: &mut ApiWorld, pseudo: String) {
 // ---------------------------------------------------------------------------
 
 impl ApiWorld {
-    fn player_id(&self, pseudo: &str) -> String {
+    pub(super) fn player_id(&self, pseudo: &str) -> String {
         self.player_ids
             .get(pseudo)
             .cloned()
@@ -456,7 +459,6 @@ async fn then_steps_ordered(world: &mut ApiWorld) {
             "ordre : {}",
             world.body
         );
-        assert_eq!(step["status"], "Pending", "statut : {step}");
     }
 }
 
@@ -605,6 +607,7 @@ async fn then_message_count(world: &mut ApiWorld, expected: usize) {
     assert_eq!(items.len(), expected, "body : {}", world.body);
 }
 
+#[given("le conteur termine la nuit sans mort")]
 #[when("le conteur termine la nuit sans mort")]
 async fn when_end_night_no_death(world: &mut ApiWorld) {
     let uri = format!("/api/games/{}/night/end", world.game_id());
@@ -624,6 +627,7 @@ async fn when_end_night_with_death(world: &mut ApiWorld, pseudo: String) {
         .await;
 }
 
+#[given("le conteur fait tomber la nuit")]
 #[when("le conteur fait tomber la nuit")]
 async fn when_start_night(world: &mut ApiWorld) {
     let uri = format!("/api/games/{}/night/start", world.game_id());
@@ -654,4 +658,27 @@ async fn then_round(world: &mut ApiWorld, expected: i64) {
         "body : {}",
         world.body
     );
+}
+
+#[given(expr = "le conteur ajoute une étape {string} du rôle {string} pour {string}")]
+async fn given_role_step(world: &mut ApiWorld, kind: String, role_id: String, pseudo: String) {
+    let uri = format!("/api/games/{}/night/steps", world.game_id());
+    let payload = serde_json::json!({
+        "actor_id": world.player_id(&pseudo),
+        "role_id": role_id,
+        "action_kind": kind,
+    });
+    world
+        .send_as("POST", &uri, Some("Conteur"), Some(payload))
+        .await;
+    assert_eq!(world.status, 204, "ajout d'étape : {}", world.body);
+    let night = world.night().await;
+    let last = night["steps"].as_array().unwrap().last().unwrap().clone();
+    world.step_id = last["id"].as_str().map(str::to_string);
+}
+
+#[when("le conteur ignore le choix")]
+async fn when_ignore(world: &mut ApiWorld) {
+    let payload = serde_json::json!({ "decision": "Ignored" });
+    world.step_action("resolve", Some(payload)).await;
 }

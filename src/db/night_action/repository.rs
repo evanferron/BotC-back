@@ -60,6 +60,18 @@ impl NightActionRepository {
             .map_err(ApiError::from)
     }
 
+    /// Toutes les étapes de nuit d'une partie (journal).
+    pub async fn find_by_game(
+        conn: &mut AsyncPgConnection,
+        game_id: Uuid,
+    ) -> Result<Vec<NightAction>, ApiError> {
+        dsl::night_actions
+            .filter(dsl::game_id.eq(game_id))
+            .load::<NightAction>(conn)
+            .await
+            .map_err(ApiError::from)
+    }
+
     /// Première étape de la nuit qui attend le choix de ce joueur.
     pub async fn find_waiting_for_actor(
         conn: &mut AsyncPgConnection,
