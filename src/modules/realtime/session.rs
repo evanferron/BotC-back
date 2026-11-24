@@ -30,7 +30,12 @@ pub(super) async fn run(mut socket: WebSocket, state: AppState) {
     };
 
     let hub = state.realtime.clone();
-    let mut connection = hub.connect(game_id, user_id);
+    let Some(mut connection) = hub.connect(game_id, user_id) else {
+        let code = ErrorCode::RateLimited;
+        let _ = send(&mut socket, &ServerMessage::Error { code }).await;
+        let _ = socket.send(Message::Close(None)).await;
+        return;
+    };
     // Présence : la table voit qui est en ligne (conteur déconnecté, joueurs absents)
     if connection.came_online {
         hub.publish(game_id);

@@ -14,6 +14,10 @@ use uuid::Uuid;
 /// donnée : un abonné en retard recharge simplement la partie.
 const CHANNEL_CAPACITY: usize = 16;
 
+/// Écrans ouverts au plus par compte sur une partie : borne la mémoire qu'un seul compte peut
+/// occuper (onglets oubliés, client défectueux qui se reconnecte en boucle).
+pub const MAX_CONNECTIONS_PER_USER: usize = 8;
+
 #[derive(Clone)]
 pub struct RealtimeHub {
     inner: Arc<Inner>,
@@ -50,19 +54,23 @@ pub struct Connection {
 }
 
 impl RealtimeHub {
-    /// Ouvre une connexion d'un compte à une partie : abonnement aux signaux et présence.
-    pub fn connect(&self, game_id: Uuid, user_id: Uuid) -> Connection {
+    /// Ouvre une connexion d'un compte à une partie : abonnement aux signaux et présence. `None`
+    /// si le compte a déjà [`MAX_CONNECTIONS_PER_USER`] écrans ouverts sur cette partie.
+    pub fn connect(&self, game_id: Uuid, user_id: Uuid) -> Option<Connection> {
         let mut games = self.games();
         let channel = games.entry(game_id).or_insert_with(|| GameChannel {
             sender: broadcast::channel(CHANNEL_CAPACITY).0,
             connections: HashMap::new(),
         });
         let count = channel.connections.entry(user_id).or_insert(0);
+        if *count >= MAX_CONNECTIONS_PER_USER {
+            return None;
+        }
         *count += 1;
-        Connection {
+        Some(Connection {
             signals: channel.sender.subscribe(),
             came_online: *count == 1,
-        }
+        })
     }
 
     /// Ferme une connexion (son `Receiver` déjà détruit). Renvoie `true` si le compte n'a plus
@@ -131,9 +139,9 @@ mod tests {
     async fn publish_reaches_every_connection_of_the_game_only() {
         let hub = RealtimeHub::default();
         let (game, other) = (Uuid::new_v4(), Uuid::new_v4());
-        let mut a = hub.connect(game, Uuid::new_v4()).signals;
-        let mut b = hub.connect(game, Uuid::new_v4()).signals;
-        let mut c = hub.connect(other, Uuid::new_v4()).signals;
+        let mut a = hub.connect(game, Uuid::new_v4()).unwrap().signals;
+        let mut b = hub.connect(game, Uuid::new_v4()).unwrap().signals;
+        let mut c = hub.connect(other, Uuid::new_v4()).unwrap().signals;
 
         hub.publish(game);
 
@@ -147,9 +155,9 @@ mod tests {
         let hub = RealtimeHub::default();
         let (game, user) = (Uuid::new_v4(), Uuid::new_v4());
 
-        let first = hub.connect(game, user);
+        let first = hub.connect(game, user).unwrap();
         assert!(first.came_online);
-        let second = hub.connect(game, user);
+        let second = hub.connect(game, user).unwrap();
         assert!(!second.came_online);
         assert!(hub.is_online(game, user));
 
@@ -163,12 +171,28 @@ mod tests {
     }
 
     #[test]
+    fn an_account_cannot_open_too_many_screens() {
+        let hub = RealtimeHub::default();
+        let (game, user) = (Uuid::new_v4(), Uuid::new_v4());
+        let open: Vec<_> = (0..MAX_CONNECTIONS_PER_USER)
+            .map(|_| hub.connect(game, user).unwrap())
+            .collect();
+        assert!(hub.connect(game, user).is_none());
+        // Un autre compte n'est pas concerné
+        assert!(hub.connect(game, Uuid::new_v4()).is_some());
+
+        drop(open);
+        hub.disconnect(game, user);
+        assert!(hub.connect(game, user).is_some());
+    }
+
+    #[test]
     fn the_game_is_freed_with_its_last_connection() {
         let hub = RealtimeHub::default();
         let game = Uuid::new_v4();
         let (a, b) = (Uuid::new_v4(), Uuid::new_v4());
-        drop(hub.connect(game, a));
-        drop(hub.connect(game, b));
+        drop(hub.connect(game, a).unwrap());
+        drop(hub.connect(game, b).unwrap());
 
         hub.disconnect(game, a);
         assert!(!hub.games().is_empty());
