@@ -46,6 +46,14 @@ synchronisés en base à chaque démarrage. `cargo run --bin seed` les resynchro
 - API : http://localhost:8080/api
 - Swagger UI : http://localhost:8080/swagger-ui (spécification : `/api-docs/openapi.json`)
 
+La même spécification est versionnée dans `openapi.json` : le front (`BotC-front`) en génère ses types
+TypeScript. Après tout changement de route, de DTO ou de code d'erreur, la régénérer et la commiter
+(`tests/openapi.rs` échoue tant qu'elle n'est pas à jour), puis lancer `npm run gen:api` dans le front :
+
+```bash
+cargo run --bin openapi    # écrit openapi.json (ni .env ni base de données nécessaires)
+```
+
 Tout en conteneur, API comprise : `docker compose --profile app up --build`.
 
 ---
@@ -147,7 +155,8 @@ src/
 ├── db/            pool, migrations, schéma, repository générique, model + repository par table
 ├── modules/       fonctionnalités HTTP (auth, user, game, game/night) : mod.rs (routes), handler, service, dto
 ├── seed/          données de référence (data/scripts/*.json) et comptes de test
-└── bin/seed.rs    seeder en ligne de commande
+├── bin/seed.rs    seeder en ligne de commande
+└── bin/openapi.rs écrit openapi.json, source des types du front
 data/scripts/      scripts et rôles (Trouble Brewing), embarqués dans le binaire
 ```
 

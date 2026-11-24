@@ -52,6 +52,12 @@ pub fn openapi_doc() -> utoipa::openapi::OpenApi {
     api_router().into_openapi()
 }
 
+/// Documentation OpenAPI au format du fichier versionné `openapi.json` : JSON indenté, terminé par
+/// un saut de ligne. Écrite par `cargo run --bin openapi`, vérifiée par `tests/openapi.rs`.
+pub fn openapi_json() -> Result<String, serde_json::Error> {
+    openapi_doc().to_pretty_json().map(|json| json + "\n")
+}
+
 /// Construit le router complet : `/api/*`, Swagger UI, fallbacks et couches.
 pub fn build_app(state: AppState) -> Router {
     let http = state.config.http.clone();

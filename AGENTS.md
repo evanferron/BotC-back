@@ -80,6 +80,7 @@ questions ouvertes) et `docs/PLAN.md` (plan d'implémentation ; sa section « Mi
 ```bash
 cargo run --bin seed                  # resynchronise scripts et rôles (idempotent)
 cargo run --bin seed -- --dev-users   # + comptes de test « conteur », « joueur1 » à « joueur15 » (refusé en production)
+cargo run --bin openapi               # régénère openapi.json (types du front) : après tout changement de route, DTO ou code d'erreur
 .\script\cov.ps1                     # couverture (PowerShell)
 ```
 Développement sous Windows (PowerShell) avec l'éditeur Zed.
