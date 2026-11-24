@@ -154,9 +154,13 @@ impl Config {
                 trust_proxy: env.or("TRUST_PROXY", false),
             },
             rate_limit: RateLimitConfig {
-                requests_per_minute: env.or("RATE_LIMIT_RPM", NonZeroU32::new(120).unwrap()),
+                // Chaque signal temps réel fait recharger ~5 vues à chaque écran : un vote à 15
+                // joueurs en déclenche des dizaines en quelques secondes
+                requests_per_minute: env.or("RATE_LIMIT_RPM", NonZeroU32::new(600).unwrap()),
+                // Par IP : toute une table partage souvent la même box (connexions, rafraîchissements
+                // de token, rechargements de page)
                 auth_requests_per_minute: env
-                    .or("RATE_LIMIT_AUTH_RPM", NonZeroU32::new(10).unwrap()),
+                    .or("RATE_LIMIT_AUTH_RPM", NonZeroU32::new(60).unwrap()),
             },
             database: DatabaseConfig {
                 url: env.required("DATABASE_URL"),
@@ -294,7 +298,8 @@ mod tests {
         assert_eq!(config.server.shutdown_timeout, Duration::from_secs(30));
         assert_eq!(config.http.cors_allowed_origins, ["http://localhost:5173"]);
         assert!(!config.http.trust_proxy);
-        assert_eq!(config.rate_limit.requests_per_minute.get(), 120);
+        assert_eq!(config.rate_limit.requests_per_minute.get(), 600);
+        assert_eq!(config.rate_limit.auth_requests_per_minute.get(), 60);
         assert_eq!(config.database.max_connections.get(), 10);
     }
 
