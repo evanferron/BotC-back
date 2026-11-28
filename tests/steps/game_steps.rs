@@ -73,6 +73,14 @@ async fn given_game_created(world: &mut ApiWorld, pseudo: String, player_count: 
     world.room_code = world.body["room_code"].as_str().map(str::to_string);
 }
 
+#[when(expr = "{string} crée une partie sur le script {string}")]
+async fn when_create_with_script(world: &mut ApiWorld, pseudo: String, script_id: String) {
+    let payload = serde_json::json!({ "script_id": script_id, "player_count": 5 });
+    world
+        .send_as("POST", "/api/games", Some(&pseudo), Some(payload))
+        .await;
+}
+
 /// Passe la partie en distribution directement en base, sans table complète
 /// (le lancement réel est couvert par « {string} a lancé la partie »).
 #[given("la partie est lancée")]

@@ -8,6 +8,17 @@ Feature: Parties et lobby
 
 
     # ============================================================================
+    # POST /api/games
+    # ============================================================================
+
+    Scenario: Créer une partie sur un script inconnu est refusé
+        When "Alice" crée une partie sur le script "inexistant"
+        Then le statut de la réponse est 404
+        And la réponse contient:
+            | code | SCRIPT_NOT_FOUND |
+
+
+    # ============================================================================
     # POST /api/games/join
     # ============================================================================
 
@@ -151,6 +162,16 @@ Feature: Parties et lobby
         Then le statut de la réponse est 404
         And la réponse contient:
             | code | GAME_NOT_FOUND |
+
+    Scenario: Un joueur exclu du lobby ne peut plus revenir avec le code
+        Given "Alice" rejoint la partie
+        And "Conteur" exclut "Alice"
+        When "Alice" rejoint la partie
+        Then le statut de la réponse est 403
+        And la réponse contient:
+            | code | REMOVED_FROM_GAME |
+        When "Bruno" rejoint la partie
+        Then le statut de la réponse est 200
 
     Scenario: Un joueur ne peut pas exclure un autre joueur
         Given "Alice" rejoint la partie

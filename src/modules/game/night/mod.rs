@@ -1,5 +1,4 @@
-//! Nuit (conteur et joueurs), messages du conteur et rôles du script.
-//! Sous-module de `game` : il réutilise l'accès à la partie et le journal de `game::service`.
+//! Nuit (conteur et joueurs) et messages du conteur.
 
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
@@ -7,12 +6,15 @@ use utoipa_axum::routes;
 use crate::common::state::AppState;
 
 pub mod autopilot;
+pub mod choice;
 pub mod dto;
 pub mod effects;
 pub mod handler;
 pub mod info;
+pub mod messages;
 pub mod plan;
-pub mod service;
+pub mod prompt;
+pub mod steps;
 
 /// Routes de la nuit (authentifiées via l'extracteur `AuthUser`).
 pub fn routes() -> OpenApiRouter<AppState> {
@@ -29,5 +31,4 @@ pub fn routes() -> OpenApiRouter<AppState> {
         .routes(routes!(handler::send_message)) // /games/{id}/players/{player_id}/messages
         .routes(routes!(handler::get_messages)) // /games/{id}/messages
         .routes(routes!(handler::read_message)) // /games/{id}/messages/{message_id}/read
-        .routes(routes!(handler::get_script_roles)) // /games/{id}/roles
 }

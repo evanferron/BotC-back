@@ -10,20 +10,20 @@ use uuid::Uuid;
 
 use crate::common::error::{ApiError, ErrorCode};
 use crate::db::game::model::{Game, GameStatus};
-use crate::db::game::repository::GameRepository;
 use crate::db::game_event::model::EventAudience;
 use crate::db::game_player::model::{GamePlayer, GamePlayerChangeset};
 use crate::db::game_player::repository::GamePlayerRepository;
-use crate::db::repository::prelude::*;
 use crate::db::role::model::Role;
+use crate::modules::game::access::load_as_storyteller;
+use crate::modules::game::access::lock_as_storyteller_during_pause;
+use crate::modules::game::access::wrong_phase;
 use crate::modules::game::dto::RoleSummary;
 use crate::modules::game::end::service::after_death;
 use crate::modules::game::grimoire::dto::{
     GrimoirePlayerResponse, NOTE_MAX_LENGTH, ReorderSeatsRequest, UpdatePlayerStateRequest,
 };
-use crate::modules::game::service::{
-    game_not_found, load_roles, log_event, log_public_event, require_storyteller,
-};
+use crate::modules::game::journal::log::{log_event, log_public_event};
+use crate::modules::game::roles::load_roles;
 use crate::modules::game::tokens::{TokenKind, set_tokens, tokens_by_player, tokens_of};
 
 /// Phases où les rôles sont attribués et la partie en cours.
@@ -81,10 +81,7 @@ pub async fn get_grimoire(
     user_id: Uuid,
     id: Uuid,
 ) -> Result<Vec<GrimoirePlayerResponse>, ApiError> {
-    let game = GameRepository::find_by_id(conn, id)
-        .await?
-        .ok_or_else(game_not_found)?;
-    require_storyteller(conn, &game, user_id, "read the grimoire").await?;
+    let game = load_as_storyteller(conn, id, user_id, "read the grimoire").await?;
     grimoire_rows(conn, &game).await
 }
 
@@ -114,14 +111,12 @@ pub async fn update_player_state(
     payload: UpdatePlayerStateRequest,
 ) -> Result<GrimoirePlayerResponse, ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
-        let game = GameRepository::find_by_id_for_update(conn, id)
-            .await?
-            .ok_or_else(game_not_found)?;
-        require_storyteller(conn, &game, user_id, "correct a player").await?;
+        let game = lock_as_storyteller_during_pause(conn, id, user_id, "correct a player").await?;
         take_snapshot(conn, &game, "Correction d'un joueur").await?;
         if !is_correctable(game.status) {
-            return Err(ApiError::new(ErrorCode::WrongPhase)
-                .with_detail("Players can only be corrected while the game is being played"));
+            return Err(wrong_phase(
+                "Players can only be corrected while the game is being played",
+            ));
         }
         let (player, pseudo) = GamePlayerRepository::find_by_game_with_pseudo(conn, game.id)
             .await?
@@ -245,13 +240,10 @@ pub async fn reorder_seats(
     payload: ReorderSeatsRequest,
 ) -> Result<Vec<GrimoirePlayerResponse>, ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
-        let game = GameRepository::find_by_id_for_update(conn, id)
-            .await?
-            .ok_or_else(game_not_found)?;
-        require_storyteller(conn, &game, user_id, "reorder the table").await?;
+        let game = lock_as_storyteller_during_pause(conn, id, user_id, "reorder the table").await?;
         take_snapshot(conn, &game, "Ordre de la table").await?;
         if !is_seated(game.status) {
-            return Err(ApiError::new(ErrorCode::WrongPhase).with_detail(
+            return Err(wrong_phase(
                 "Seats can only be changed between the distribution and the end of the game",
             ));
         }

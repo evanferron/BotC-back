@@ -14,30 +14,35 @@ Le front est une PWA React (dépôt séparé). Le conteur a une interface diffé
 questions ouvertes) et `docs/PLAN.md` (plan d'implémentation ; sa section « Mise à jour » prévaut sur le reste).
 
 ### État
-- **Tout le monde a un compte** (pseudo unique + mot de passe), conteur comme joueurs : pas d'invité, ni email,
+- **Tout le monde a un compte** (pseudo unique sans tenir compte de la casse + mot de passe), conteur comme joueurs : pas d'invité, ni email,
   ni prénom, ni nom. `game_players.user_id` est obligatoire.
 - Schéma de jeu en place (`src/db/`) : référentiel (`scripts`, `roles` avec ordre de nuit et gabarit d'action,
   `composition_templates`), partie (`games`, `game_players`, `game_cards`), nuit (`night_actions` = une ligne par
   étape, `player_messages`, `demon_bluffs`, `player_tokens`), jour (`nominations`, `votes`, `day_actions`),
-  journal (`game_events`).
-- `modules/game` : création, lobby (rejoindre par code, joueurs, quitter, exclure), lancement et distribution des
-  cartes. Sous-module `modules/game/night` : moteur de nuit, messages du conteur, rôles du script.
-  Nuit automatique (`night/autopilot.rs`) : à la tombée de la nuit, tous les rôles qui choisissent reçoivent leur
+  journal (`game_events`), annulation (`game_snapshots`), exclusions du lobby (`game_kicks`).
+- `modules/game` : `lobby.rs` (création, rejoindre par code, joueurs, quitter, exclure), `distribution.rs`
+  (lancement et distribution des cartes), `dev.rs` (table complétée par des comptes de test), `access.rs` (accès
+  à une partie, verrous, pause), `roles.rs` (identifiants des rôles appliqués par le moteur), `journal/log.rs`
+  (écriture du journal). Sous-module `modules/game/night` : `steps.rs` (conteur), `prompt.rs` (joueur),
+  `messages.rs`, `choice.rs` (validation d'un choix), `plan.rs` (liste des réveils).
+  Nuit automatique (`night/autopilot/`, rôles d'information dans `infos.rs`, attaque du Démon dans `demon.rs`) : à la tombée de la nuit, tous les rôles qui choisissent reçoivent leur
   demande en même temps ; à chaque réponse, les étapes sont traitées dans l'ordre du script jusqu'à la première
   qui attend un joueur (poison et protection posés, Diable qui tue sauf Moine/Soldat, Diable qui se tue → un Sbire
   hérite, informations calculées dans `night/info.rs` et envoyées, fausses si la capacité ne fonctionne pas).
   Morts proposés (`night_death_proposed`), nuit résolue (`night_resolved`) ; le conteur lève le jour. Les étapes
   `custom` restent manuelles. Fausse piste de la Diseuse tirée à la première nuit (`night/effects.rs`).
-  Sous-module `modules/game/day` : conseil, nominations, votes publics et définitifs (clôture automatique quand
-  tous ceux qui peuvent voter ont répondu), échafaud (seuil = moitié des vivants arrondie au-dessus, égalité =
+  Sous-module `modules/game/day` (`service.rs` : lecture, conseil, fin du jour ; `votes.rs` ; `slay.rs`) : conseil, nominations, votes publics et définitifs (clôture automatique quand
+  tous ceux qui peuvent voter ont répondu ; un joueur parti ne vote plus et ne compte plus dans le seuil, le
+  conteur ne vote jamais), échafaud (seuil = moitié des vivants encore à table arrondie au-dessus, égalité =
   personne), fin du jour (exécution puis nuit). Règles pures dans `day/rules.rs`, testées unitairement.
   Sous-module `modules/game/composition` : composition choisie par le conteur pendant le lobby (`GET`/`PUT
   …/composition`, liste vide = tirage au hasard au lancement). Seul l'injouable est refusé (`INVALID_COMPOSITION` :
   nombre de cartes, rôle hors script ou en double, pas de Démon, rôle affiché de l'Ivrogne invalide) ; une
   répartition inhabituelle reste le choix du conteur. Règles pures dans `composition/rules.rs`, tirage dans `draw.rs`.
   Propositions non enregistrées : tirage (`POST …/composition/draw`) et compositions conseillées
-  (`GET …/composition/suggestions`), définies dans `presets.rs` comme des listes de rôles par ordre de préférence
-  et tronquées selon la répartition conseillée : une même composition vaut de 5 à 15 joueurs.
+  (`GET …/composition/suggestions`), définies dans `data/scripts/` (`presets`) comme des listes de rôles par ordre
+  de préférence et tronquées selon la répartition conseillée (`presets.rs`) : une même composition vaut de 5 à
+  15 joueurs.
   Sous-module `modules/game/grimoire` : état complet des joueurs pour le conteur et correction
   (`PUT …/players/{player_id}/state`) : vie, vote fantôme, rôle réel, rôle affiché, rôle de façade
   (`registered_role_id`, utilisé par la Vierge), équipe, note ; ordre de la table (`PUT …/seats`, liste complète
@@ -51,8 +56,9 @@ questions ouvertes) et `docs/PLAN.md` (plan d'implémentation ; sa section « Mi
   une partie terminée pour changer le camp) et récapitulatif (`GET /summary`, refusé avant la fin : aucun rôle ne
   doit fuiter en cours de partie). Une partie `ENDED` refuse toute action de jeu, sauf ce changement de camp.
 - `modules/script` : catalogue en lecture seule (`GET /scripts`, `GET /scripts/{id}`), sans lien avec une partie :
-  il ne peut donc pas révéler une composition. Le front s'en sert pour la liste des rôles, hors partie comme en partie.
-  Pas encore de jour/vote côté API, ni de temps réel (WebSocket).
+  il ne peut donc pas révéler une composition. Le front s'en sert pour la liste des rôles, hors partie comme en partie
+  (il n'y a pas de route des rôles par partie).
+- `modules/realtime` : WebSocket par partie (signal « la partie a changé », le front relit).
 - Scripts et rôles : `data/scripts/*.json`, embarqués (`include_str!`) et synchronisés en base par `src/seed/`
   au démarrage du serveur (`app/server.rs`), par `cargo run --bin seed` et au début des tests.
 
@@ -63,16 +69,29 @@ questions ouvertes) et `docs/PLAN.md` (plan d'implémentation ; sa section « Mi
 - **Enums Postgres** en MAJUSCULES : chaque enum Rust `DbEnum` porte `#[DbValueStyle = "SCREAMING_SNAKE_CASE"]`
   et garde `Serialize, Deserialize, ToSchema` (ce sont des valeurs partagées avec les DTO).
 - **Règles du jeu** : ne pas les inventer (voir `docs/PRODUCT.md`, sinon demander). Les données de rôles vivent
-  dans `data/scripts/`, pas dans du code éparpillé ; le moteur de nuit ne calcule aucun effet de rôle.
-  **Exception décidée le 21/11/2026 :** la Vierge et le Maire sont appliqués automatiquement, uniquement dans
-  `modules/game/day/rules.rs`. Le conteur peut les neutraliser (`suppress_abilities`, rôle empoisonné).
-- **`night` est un sous-module de `game`** et non un module à part : il partage l'accès à la partie
-  (`find_membership`, `require_storyteller`…) et le journal (`log_event`) de `game::service`, et `game` crée les
-  étapes de la première nuit. Toute nouvelle phase (jour, vote) suit le même modèle (`modules/game/<phase>/`).
+  dans `data/scripts/` (ordres et gabarits de nuit, place des informations d'équipe, contraintes de cible,
+  compositions conseillées), pas dans le code. Les capacités appliquées automatiquement (nuit automatique, Vierge
+  et Maire dans `day/rules.rs`) désignent les rôles par les constantes de `modules/game/roles.rs`, jamais par une
+  chaîne littérale. Le conteur peut neutraliser une capacité (`suppress_abilities`, rôle empoisonné).
+- **Les phases sont des sous-modules de `game`** (`modules/game/<phase>/`) : elles partagent l'accès à la partie
+  (`game::access`) et le journal (`game::journal::log::log_event`).
 - **Signatures de service** : `(conn, user_id, game_id, …)`. Une action qui modifie une partie ouvre une
-  transaction et verrouille la ligne `games` (`find_by_id_for_update`) avant toute lecture.
+  transaction et verrouille la ligne `games` avant toute lecture, via `game::access` : `lock_as_storyteller`
+  (refusé pendant la pause), `load_as_player(…, true)` (idem, pour un joueur), `lock_as_storyteller_during_pause`
+  pour les seules actions qui gèrent la table (pause, passation, fermeture, fin, annulation, grimoire, messages,
+  exclusion). Une nouvelle action est donc bloquée par défaut pendant la pause. Lecture : `load_as_storyteller`,
+  `load_game_for_member`.
 - **`seed`** (`src/seed/`) dépend de `common` et `db` ; il est utilisé par `app`, `bin/seed`, les tests et la route
   de développement `POST /games/{id}/dev/fill` (comptes de test). Aucune autre dépendance des modules vers `seed`.
+- **Temps réel** : toute action réussie sur `/games/{id}/…` est signalée à tous les membres, sauf si le
+  service en décide autrement via `modules/realtime/notify` : `concerned_only(user_id)` pour l'action d'un
+  joueur qui ne doit pas faire vibrer toute la table (réponse de nuit, lecture d'un message ; seuls le conteur,
+  l'acteur et les joueurs visés par un événement `PLAYER` sont prévenus, un événement `PUBLIC` rétablit le
+  signal pour tous), `revoke` pour fermer les écrans d'un compte qui perd l'accès, `reconnect` pour un compte
+  qui change de place. `log_event` déclare lui-même le public de chaque événement.
+- **Contraintes de rôle dans les données** : `can_choose_self` (défaut `true`, le Moine `false`) est vérifié
+  par `validate_choice` et exposé au front (`PromptResponse`, `NightStepResponse`). Une nouvelle contrainte de
+  cible suit le même chemin : champ dans `data/scripts/`, colonne `roles`, vérification, exposition.
 - Codes d'erreur du projet : section « Métier » de `error_codes!` (`GAME_NOT_FOUND`, `WRONG_PHASE`,
   `NOT_YOUR_TURN`, `INVALID_STEP_STATE`…). Le front teste le `code`, jamais le message.
 
@@ -80,6 +99,7 @@ questions ouvertes) et `docs/PLAN.md` (plan d'implémentation ; sa section « Mi
 ```bash
 cargo run --bin seed                  # resynchronise scripts et rôles (idempotent)
 cargo run --bin seed -- --dev-users   # + comptes de test « conteur », « joueur1 » à « joueur15 » (refusé en production)
+cargo run --bin openapi               # régénère openapi.json (types du front) : après tout changement de route, DTO ou code d'erreur
 .\script\cov.ps1                     # couverture (PowerShell)
 ```
 Développement sous Windows (PowerShell) avec l'éditeur Zed.
@@ -192,7 +212,8 @@ Ordre des paramètres d'un handler : `_: AuthRateLimit` (routes d'authentificati
 
 ### Ajouter une table
 
-1. `diesel migration generate create_<table>s`, puis écrire `up.sql` / `down.sql` :
+1. `diesel migration generate create_<table>s`, puis écrire `up.sql` / `down.sql` (une migration par table, voir
+   « Migrations » plus bas) :
 
    ```sql
    CREATE TABLE comments (
@@ -215,8 +236,17 @@ Ordre des paramètres d'un handler : `_: AuthRateLimit` (routes d'authentificati
 3. `src/db/<table>/` avec `mod.rs`, `model.rs`, `repository.rs` (copier `db/user`), puis `pub mod <table>;`
    dans `src/db/mod.rs`. Dates : `chrono::DateTime<Utc>`.
 
-**Ne jamais modifier une migration déjà appliquée** sur un environnement partagé : créer une nouvelle
-migration. Une migration modifiée localement impose de vider la base locale.
+### Migrations
+
+Une migration par table (`create_<table>`), qui crée la table dans sa forme finale (colonnes, index,
+contraintes, trigger) : pas d'`ALTER TABLE`. Tant qu'aucune base n'a de données à conserver, une évolution du
+schéma modifie la migration de la table concernée et impose de recréer la base
+(`docker compose down -v && docker compose up -d`, base de test comprise). Dès qu'une base doit être conservée
+(production), on revient à des migrations additives : une nouvelle migration par changement.
+
+`diesel.toml` désactive les enums Rust de `print-schema` (`generate_rust_enum_definitions = false`) : les enums
+viennent de `diesel-derive-enum` dans `src/db/<table>/model.rs`. L'ordre des colonnes d'une table compte : les
+modèles `Queryable` lisent les colonnes dans l'ordre de `schema.rs`, donc dans l'ordre de la table.
 
 ### Repository : méthodes génériques
 
@@ -260,7 +290,7 @@ let file = std::fs::read(path).map_err(ApiError::internal)?; // 500 : cause logg
 - **Signature des services** : `(conn, <utilisateur authentifié>, <id de la ressource>, payload)`,
   ex. `service::update(&mut conn, user.id, params.id, payload)`.
 - **Propriété** : vérifier dans le service (jamais dans le handler) et renvoyer `ErrorCode::Forbidden` :
-  `ensure_self` dans `user/service.rs`, `require_storyteller` dans `game/service.rs`.
+  `ensure_self` dans `user/service.rs`, `require_storyteller` dans `game/access.rs`.
 - **Mots de passe** : `common::password::{hash_password, verify_password}` (bcrypt hors du runtime async,
   coût réduit en debug). Ne pas appeler `bcrypt` directement.
 - **Rate limit strict** : ajouter `_: AuthRateLimit` en premier paramètre d'un handler sensible (limite par IP,

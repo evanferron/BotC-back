@@ -78,18 +78,28 @@ async fn then_closed(world: &mut ApiWorld, pseudo: String) {
     );
 }
 
-#[then(expr = "{string} voit que {string} a quitté la table")]
-async fn then_has_left(world: &mut ApiWorld, viewer: String, pseudo: String) {
+#[then(expr = "{string} voit que {string} est à table")]
+async fn then_at_table(world: &mut ApiWorld, viewer: String, pseudo: String) {
+    let player = player_seen_by(world, &viewer, &pseudo).await;
+    assert_eq!(player["has_left"], false, "joueur : {player}");
+}
+
+async fn player_seen_by(world: &mut ApiWorld, viewer: &str, pseudo: &str) -> serde_json::Value {
     let uri = format!("/api/games/{}/players", world.game_id());
-    world.send_as("GET", &uri, Some(&viewer), None).await;
+    world.send_as("GET", &uri, Some(viewer), None).await;
     assert_eq!(world.status, 200, "body : {}", world.body);
-    let player = world
+    world
         .body
         .as_array()
         .unwrap()
         .iter()
-        .find(|p| p["pseudo"] == pseudo.as_str())
+        .find(|p| p["pseudo"] == pseudo)
         .unwrap_or_else(|| panic!("{pseudo} n'est plus dans la liste : {}", world.body))
-        .clone();
+        .clone()
+}
+
+#[then(expr = "{string} voit que {string} a quitté la table")]
+async fn then_has_left(world: &mut ApiWorld, viewer: String, pseudo: String) {
+    let player = player_seen_by(world, &viewer, &pseudo).await;
     assert_eq!(player["has_left"], true, "joueur : {player}");
 }

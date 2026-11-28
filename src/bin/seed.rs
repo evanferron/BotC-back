@@ -12,9 +12,9 @@
 
 use std::process::ExitCode;
 
-use app::app::telemetry;
-use app::config::Config;
-use app::{db, seed};
+use botc::app::telemetry;
+use botc::config::Config;
+use botc::{db, seed};
 use diesel_async::{AsyncConnection, AsyncPgConnection};
 
 type BoxError = Box<dyn std::error::Error + Send + Sync>;

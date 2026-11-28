@@ -11,7 +11,8 @@ use rand::seq::IndexedRandom;
 
 use crate::db::role::model::{CharacterType, Role};
 
-use super::draw::{DRUNK, DrawnCard};
+use super::draw::DrawnCard;
+use crate::modules::game::roles::DRUNK;
 
 /// Carte choisie par le conteur : le rôle réel et, éventuellement, le rôle que le joueur croira avoir.
 #[derive(Debug, Clone, PartialEq, Eq)]

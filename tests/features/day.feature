@@ -74,6 +74,27 @@ Feature: Jour et vote
         And le vote est clos avec 3 voix pour
         And "Bruno" est sur l'échafaud
 
+    Scenario: Un joueur parti ne relève pas le seuil
+        Given le conteur termine la nuit sans mort
+        And "Conteur" exclut "Emilie"
+        Then le seuil d'exécution est de 2 voix
+        Given le conteur enregistre la nomination de "Bruno" par "Alice"
+        And le conteur ouvre le vote
+        And "Alice", "Bruno" votent pour
+        And "Chloe" vote contre
+        When "David" vote contre
+        Then le vote est clos avec 2 voix pour
+        And "Bruno" est sur l'échafaud
+
+    Scenario: Le conteur ne vote pas
+        Given le conteur termine la nuit sans mort
+        And le conteur enregistre la nomination de "Bruno" par "Alice"
+        And le conteur ouvre le vote
+        When "Conteur" vote pour
+        Then le statut de la réponse est 403
+        And la réponse contient:
+            | code | FORBIDDEN |
+
     Scenario: Un vote est définitif
         Given le conteur termine la nuit sans mort
         And le conteur enregistre la nomination de "Bruno" par "Alice"
@@ -285,6 +306,15 @@ Feature: Jour et vote
         And "Emilie" est mort
         And la partie est en "Ended"
         And le camp "Good" a gagné
+
+    Scenario: Pourfendre le Saint qui passe pour le Démon n'est pas une exécution
+        Given "Alice" a le rôle "slayer"
+        And "Bruno" a le rôle "saint"
+        And "Bruno" passe pour le rôle "imp"
+        And le conteur termine la nuit sans mort
+        When le conteur note que "Alice" pourfend "Bruno"
+        Then le tir tue
+        And la partie est en "Night"
 
     Scenario: Le Pourfendeur qui ne vise pas le Démon ne fait rien
         Given "Alice" a le rôle "slayer"

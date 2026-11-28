@@ -1,8 +1,8 @@
-use app::app::build_app;
-use app::common::middlewares::rate_limit::RateLimitStore;
-use app::common::state::AppState;
-use app::config::{Config, RateLimitConfig};
 use axum::Router;
+use botc::app::build_app;
+use botc::common::middlewares::rate_limit::RateLimitStore;
+use botc::common::state::AppState;
+use botc::config::{Config, RateLimitConfig};
 use diesel_async::pooled_connection::AsyncDieselConnectionManager;
 use diesel_async::pooled_connection::bb8::Pool;
 use diesel_async::{AsyncConnection, AsyncPgConnection, RunQueryDsl};
@@ -47,13 +47,13 @@ pub async fn test_pool() -> Pool<AsyncPgConnection> {
 /// cache (erreurs 500). Entre deux scénarios, utiliser [`clean_db`].
 pub async fn reset_db() {
     let url = test_db_url();
-    app::db::reset_database(&url)
+    botc::db::reset_database(&url)
         .await
         .expect("Failed to reset test DB");
     let mut conn = AsyncPgConnection::establish(&url)
         .await
         .expect("Failed to connect to test DB");
-    app::seed::seed_reference_data(&mut conn)
+    botc::seed::seed_reference_data(&mut conn)
         .await
         .expect("Failed to seed test DB");
 }

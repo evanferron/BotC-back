@@ -1,5 +1,5 @@
 [package]
-name = "app"
+name = "botc"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.89"
@@ -18,6 +18,11 @@ path = "src/main.rs"
 [[bin]]
 name = "seed"
 path = "src/bin/seed.rs"
+
+# Écrit la spécification OpenAPI dans openapi.json, source des types du front (voir src/bin/openapi.rs)
+[[bin]]
+name = "openapi"
+path = "src/bin/openapi.rs"
 
 [profile.release]
 lto = true        # Link Time Optimization — binaire plus rapide

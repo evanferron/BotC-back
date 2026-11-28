@@ -51,6 +51,17 @@ impl TokenKind {
         }
     }
 
+    /// Libellé affiché (journal du conteur, grimoire vu par l'Espion).
+    pub fn label(self) -> &'static str {
+        match self {
+            TokenKind::Poisoned => "Empoisonné",
+            TokenKind::Drunk => "Ivre",
+            TokenKind::Protected => "Protégé",
+            TokenKind::RedHerring => "Fausse piste",
+            TokenKind::Marked => "Marqué",
+        }
+    }
+
     pub fn from_db_str(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|kind| kind.as_db_str() == name)
     }
@@ -80,9 +91,9 @@ pub(crate) async fn tokens_by_player(
                 .push(kind);
         }
     }
+    // Un joueur ne porte qu'une fois chaque statut actif (index unique en base)
     for kinds in by_player.values_mut() {
         kinds.sort();
-        kinds.dedup();
     }
     Ok(by_player)
 }
@@ -98,7 +109,6 @@ pub(crate) async fn tokens_of(
         .filter_map(|t| TokenKind::from_db_str(&t.token_name))
         .collect();
     kinds.sort();
-    kinds.dedup();
     Ok(kinds)
 }
 

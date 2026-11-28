@@ -28,7 +28,6 @@ use crate::common::middlewares::rate_limit::rate_limit;
 use crate::common::middlewares::request_id::{X_REQUEST_ID, request_id};
 use crate::common::state::AppState;
 use crate::config::HttpConfig;
-use crate::modules::game::table::guard::block_while_paused;
 use crate::modules::realtime::publish::publish_game_changes;
 use crate::modules::{auth, game, health, realtime, script, user};
 
@@ -52,17 +51,18 @@ pub fn openapi_doc() -> utoipa::openapi::OpenApi {
     api_router().into_openapi()
 }
 
+/// Documentation OpenAPI au format du fichier versionné `openapi.json` : JSON indenté, terminé par
+/// un saut de ligne. Écrite par `cargo run --bin openapi`, vérifiée par `tests/openapi.rs`.
+pub fn openapi_json() -> Result<String, serde_json::Error> {
+    openapi_doc().to_pretty_json().map(|json| json + "\n")
+}
+
 /// Construit le router complet : `/api/*`, Swagger UI, fallbacks et couches.
 pub fn build_app(state: AppState) -> Router {
     let http = state.config.http.clone();
     let (api, doc) = api_router().split_for_parts();
     let api = api
         // Après la limite de débit : une requête refusée ne change rien
-        // Pause : refusée avant le handler, donc aucun signal publié
-        .layer(axum::middleware::from_fn_with_state(
-            state.clone(),
-            block_while_paused,
-        ))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             publish_game_changes,

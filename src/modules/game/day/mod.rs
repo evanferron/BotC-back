@@ -10,6 +10,8 @@ pub mod dto;
 pub mod handler;
 pub mod rules;
 pub mod service;
+pub mod slay;
+pub mod votes;
 
 /// Routes du jour (authentifiées via l'extracteur `AuthUser`).
 pub fn routes() -> OpenApiRouter<AppState> {

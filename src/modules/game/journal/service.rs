@@ -14,11 +14,15 @@ use crate::db::night_action::repository::NightActionRepository;
 use crate::db::nomination::repository::NominationRepository;
 use crate::db::player_message::repository::PlayerMessageRepository;
 use crate::db::repository::prelude::*;
+use crate::modules::game::access::game_not_found;
+use crate::modules::game::access::load_as_storyteller;
+use crate::modules::game::access::lock_as_storyteller_during_pause;
 use crate::modules::game::journal::dto::{
     JournalEntry, JournalResponse, UndoResponse, UndoableAction,
 };
 use crate::modules::game::journal::format::{Context, describe, phase};
-use crate::modules::game::service::{game_not_found, load_roles, log_event, require_storyteller};
+use crate::modules::game::journal::log::log_event;
+use crate::modules::game::roles::load_roles;
 use crate::modules::game::undo::{last_snapshot, restore};
 
 /// Journal complet, du plus récent au plus ancien, et la dernière action annulable.
@@ -27,10 +31,7 @@ pub async fn get_journal(
     user_id: Uuid,
     id: Uuid,
 ) -> Result<JournalResponse, ApiError> {
-    let game = GameRepository::find_by_id(conn, id)
-        .await?
-        .ok_or_else(game_not_found)?;
-    require_storyteller(conn, &game, user_id, "read the journal").await?;
+    let game = load_as_storyteller(conn, id, user_id, "read the journal").await?;
 
     let roles = load_roles(conn, &game.script_id).await?;
     let ctx = Context {
@@ -89,10 +90,7 @@ pub async fn undo(
     id: Uuid,
 ) -> Result<UndoResponse, ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
-        let game = GameRepository::find_by_id_for_update(conn, id)
-            .await?
-            .ok_or_else(game_not_found)?;
-        require_storyteller(conn, &game, user_id, "undo an action").await?;
+        let game = lock_as_storyteller_during_pause(conn, id, user_id, "undo an action").await?;
         let snapshot = last_snapshot(conn, game.id)
             .await?
             .ok_or_else(|| ApiError::new(ErrorCode::NothingToUndo))?;

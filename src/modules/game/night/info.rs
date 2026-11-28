@@ -155,6 +155,56 @@ pub fn fortune_teller_info(seats: &[Seat], chosen: [Uuid; 2], truthful: bool) ->
     if truthful { truth } else { !truth }
 }
 
+/// Un joueur dans le grimoire montré à l'Espion.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GrimoireLine {
+    pub pseudo: String,
+    /// Nom du rôle réel.
+    pub role: Option<String>,
+    /// Nom du rôle que le joueur croit avoir, s'il diffère (l'Ivrogne).
+    pub shown_role: Option<String>,
+    pub alive: bool,
+    /// Statuts du conteur (empoisonné, protégé…).
+    pub tokens: Vec<&'static str>,
+}
+
+/// Espion : le grimoire, une ligne par joueur. S'il est empoisonné ou ivre, les rôles sont mélangés
+/// entre les joueurs : l'information est fausse mais plausible, comme pour les autres rôles.
+pub fn spy_grimoire<R: Rng + ?Sized>(
+    mut lines: Vec<GrimoireLine>,
+    truthful: bool,
+    rng: &mut R,
+) -> String {
+    if !truthful {
+        let mut roles: Vec<_> = lines
+            .iter()
+            .map(|l| (l.role.clone(), l.shown_role.clone()))
+            .collect();
+        roles.shuffle(rng);
+        for (line, (role, shown_role)) in lines.iter_mut().zip(roles) {
+            line.role = role;
+            line.shown_role = shown_role;
+        }
+    }
+    let rows: Vec<String> = lines
+        .iter()
+        .map(|l| {
+            let mut row = format!("{} : {}", l.pseudo, l.role.as_deref().unwrap_or("?"));
+            if let Some(shown) = &l.shown_role {
+                row.push_str(&format!(" (croit être {shown})"));
+            }
+            if !l.alive {
+                row.push_str(", mort");
+            }
+            if !l.tokens.is_empty() {
+                row.push_str(&format!(" [{}]", l.tokens.join(", ")));
+            }
+            row
+        })
+        .collect();
+    format!("Le grimoire :\n{}", rows.join("\n"))
+}
+
 /// Croque-mort, Gardien des corbeaux : le rôle d'un joueur, ou un autre rôle du script.
 pub fn role_info<R: Rng + ?Sized>(
     seat: &Seat,
@@ -318,5 +368,54 @@ mod tests {
             );
             assert_ne!(lie.as_deref(), Some("imp"));
         }
+    }
+
+    fn grimoire_line(pseudo: &str, role: &str) -> GrimoireLine {
+        GrimoireLine {
+            pseudo: pseudo.to_string(),
+            role: Some(role.to_string()),
+            shown_role: None,
+            alive: true,
+            tokens: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn test_spy_sees_the_true_grimoire_with_statuses() {
+        let mut drunk = grimoire_line("Bruno", "Ivrogne");
+        drunk.shown_role = Some("Moine".to_string());
+        drunk.alive = false;
+        let mut chef = grimoire_line("Alice", "Cuisinier");
+        chef.tokens = vec!["Empoisonné"];
+        let text = spy_grimoire(vec![chef, drunk], true, &mut rng());
+        assert_eq!(
+            text,
+            "Le grimoire :\nAlice : Cuisinier [Empoisonné]\nBruno : Ivrogne (croit être Moine), mort"
+        );
+    }
+
+    #[test]
+    fn test_impaired_spy_sees_the_roles_mixed_up() {
+        let lines: Vec<GrimoireLine> = ["Diable", "Cuisinier", "Moine", "Saint", "Espion"]
+            .iter()
+            .enumerate()
+            .map(|(i, role)| grimoire_line(&format!("J{i}"), role))
+            .collect();
+        let truth = spy_grimoire(lines.clone(), true, &mut rng());
+        // Sur plusieurs tirages, au moins un grimoire diffère du vrai, avec les mêmes rôles
+        let lied = (0..20u64).any(|seed| {
+            let text = spy_grimoire(lines.clone(), false, &mut StdRng::seed_from_u64(seed));
+            let sorted_roles = |t: &str| {
+                let mut roles: Vec<String> = t
+                    .lines()
+                    .skip(1)
+                    .map(|l| l.split(" : ").nth(1).unwrap().to_string())
+                    .collect();
+                roles.sort();
+                roles
+            };
+            text != truth && sorted_roles(&text) == sorted_roles(&truth)
+        });
+        assert!(lied);
     }
 }

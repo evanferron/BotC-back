@@ -1,6 +1,7 @@
 //! Rédaction du journal : chaque événement en une phrase pour le conteur, secret compris
 //! (choix de nuit, informations reçues, statuts posés, attaques bloquées…).
 
+use crate::modules::game::tokens::TokenKind;
 use std::collections::HashMap;
 
 use serde_json::Value;
@@ -140,14 +141,7 @@ impl Context<'_> {
 }
 
 fn token_label(value: &Value) -> &'static str {
-    match value.as_str() {
-        Some("Poisoned") => "Empoisonné",
-        Some("Drunk") => "Ivre",
-        Some("Protected") => "Protégé",
-        Some("RedHerring") => "Fausse piste",
-        Some("Marked") => "Marqué",
-        _ => "Statut",
-    }
+    serde_json::from_value::<TokenKind>(value.clone()).map_or("Statut", TokenKind::label)
 }
 
 /// Différences d'une correction : « Vie : en vie → mort · Statuts : → Empoisonné ».

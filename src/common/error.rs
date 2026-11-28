@@ -117,6 +117,8 @@ error_codes! {
     UserNotFound         => (NOT_FOUND, "User not found"),
     PseudoAlreadyUsed    => (CONFLICT, "Pseudo is already in use"),
     InvalidCurrentPassword => (FORBIDDEN, "Current password is incorrect"),
+    /// Suppression refusée : le compte est conteur ou joueur d'une partie en cours (ou en lobby).
+    AccountInActiveGame  => (CONFLICT, "Leave or end your unfinished games before deleting your account"),
 
     // --- Métier : scripts ---------------------------------------------------
     ScriptNotFound       => (NOT_FOUND, "Script not found"),
@@ -127,6 +129,8 @@ error_codes! {
     PlayerNotFound       => (NOT_FOUND, "Player not found in this game"),
     GameAlreadyStarted   => (CONFLICT, "The game has already started"),
     GameFull             => (CONFLICT, "The game is full"),
+    /// Le conteur a exclu ce compte pendant le lobby : il ne peut plus rejoindre la partie.
+    RemovedFromGame      => (FORBIDDEN, "The storyteller removed you from this game"),
     TableIncomplete      => (CONFLICT, "The table is not complete"),
     /// Action impossible dans la phase actuelle de la partie (ex. choisir une carte hors distribution).
     WrongPhase           => (CONFLICT, "This action is not possible in the current phase"),

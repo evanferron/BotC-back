@@ -16,8 +16,13 @@ Le jeu reste en face à face : l'application gère l'état de la partie et les i
 
 - Rust 1.89+ (`rust-version` du `Cargo.toml`)
 - Docker (PostgreSQL en local)
-- `diesel_cli`, pour créer des migrations et régénérer `src/db/schema.rs` :
-  `cargo install diesel_cli --no-default-features --features postgres-bundled`
+- `diesel_cli` **2.4 ou plus** (même version que la crate `diesel`), pour créer des migrations et régénérer
+  `src/db/schema.rs`. Une version plus ancienne refuse `diesel.toml` (`generate_rust_enum_definitions` lui est
+  inconnu). Le plus simple sous Windows est le binaire précompilé (PowerShell) :
+  `irm https://github.com/diesel-rs/diesel/releases/latest/download/diesel_cli-installer.ps1 | iex`.
+  Depuis les sources : `cargo install diesel_cli --no-default-features --features postgres-bundled --force`,
+  dans PowerShell avec Strawberry Perl (`winget install StrawberryPerl.StrawberryPerl`) : la compilation
+  d'OpenSSL échoue avec le Perl de Git Bash
 
 L'API n'a pas besoin de `libpq` : tout passe par `diesel-async` (driver 100 % Rust), migrations comprises.
 Seul `diesel_cli` utilise libpq, compilée et embarquée par la feature `postgres-bundled`.
@@ -46,6 +51,14 @@ synchronisés en base à chaque démarrage. `cargo run --bin seed` les resynchro
 - API : http://localhost:8080/api
 - Swagger UI : http://localhost:8080/swagger-ui (spécification : `/api-docs/openapi.json`)
 
+La même spécification est versionnée dans `openapi.json` : le front (`BotC-front`) en génère ses types
+TypeScript. Après tout changement de route, de DTO ou de code d'erreur, la régénérer et la commiter
+(`tests/openapi.rs` échoue tant qu'elle n'est pas à jour), puis lancer `npm run gen:api` dans le front :
+
+```bash
+cargo run --bin openapi    # écrit openapi.json (ni .env ni base de données nécessaires)
+```
+
 Tout en conteneur, API comprise : `docker compose --profile app up --build`.
 
 ---
@@ -60,14 +73,14 @@ Tous sous `/api`. La documentation complète (paramètres, corps, réponses) est
 | auth | `POST /auth/register` · `POST /auth/login` · `POST /auth/refresh` · `POST /auth/logout` | non (limite stricte par IP sur register / login / refresh) |
 | users | `GET /users` (paginé) · `GET /users/{id}` · `PUT /users/{id}` · `DELETE /users/{id}` | Bearer JWT ; modification et suppression de son propre compte uniquement |
 | games | `GET /games` (paginé, ses parties) · `POST /games` · `POST /games/join` · `GET /games/{id}` · `DELETE /games/{id}` · `GET /games/{id}/players` · `DELETE /games/{id}/players/{player_id}` · `POST /games/{id}/leave` · `POST /games/{id}/start` · `GET /games/{id}/cards` · `POST /games/{id}/cards/{position}/pick` · `POST /games/{id}/dev/fill` (hors production) | Bearer JWT ; réservé aux membres de la partie (404 pour les autres), actions du conteur réservées au conteur |
-| night | `GET /games/{id}/night` · `POST /games/{id}/night/steps` · `POST …/steps/{step_id}/activate` · `…/resolve` · `…/skip` · `POST /games/{id}/night/end` · `POST /games/{id}/night/start` · `GET /games/{id}/night/prompt` · `POST /games/{id}/night/prompt/respond` · `POST /games/{id}/players/{player_id}/messages` · `GET /games/{id}/messages` · `POST /games/{id}/messages/{message_id}/read` · `GET /games/{id}/roles` | Bearer JWT ; étapes réservées au conteur, invites et messages au joueur concerné |
+| night | `GET /games/{id}/night` · `POST /games/{id}/night/steps` · `POST …/steps/{step_id}/activate` · `…/resolve` · `…/skip` · `POST /games/{id}/night/end` · `POST /games/{id}/night/start` · `GET /games/{id}/night/prompt` · `POST /games/{id}/night/prompt/respond` · `POST /games/{id}/players/{player_id}/messages` · `GET /games/{id}/messages` · `POST /games/{id}/messages/{message_id}/read` | Bearer JWT ; étapes réservées au conteur, invites et messages au joueur concerné |
 | day | `GET /games/{id}/day` · `POST /games/{id}/day/council` · `POST /games/{id}/day/end` · `POST /games/{id}/nominations` · `DELETE /games/{id}/nominations/{nomination_id}` · `POST …/{nomination_id}/open-vote` · `POST …/{nomination_id}/vote` · `POST …/{nomination_id}/close-vote` | Bearer JWT ; lecture pour tous les membres, actions réservées au conteur sauf le vote (joueur) |
 | composition | `GET /games/{id}/composition` · `PUT /games/{id}/composition` · `GET /games/{id}/composition/suggestions` · `POST /games/{id}/composition/draw` | Bearer JWT ; conteur uniquement. Modifiable pendant le lobby ; liste vide = tirage au hasard au lancement |
 | grimoire | `GET /games/{id}/grimoire` · `PUT /games/{id}/players/{player_id}/state` · `PUT /games/{id}/seats` | Bearer JWT ; conteur uniquement. Correction journalisée (`player_corrected`, visible du seul conteur) ; nouvel ordre de table public (`seats_reordered`) ; statuts (`tokens`) dans la correction |
 | end | `POST /games/{id}/end` · `GET /games/{id}/summary` | Bearer JWT ; fin déclarée par le conteur (rejouable pour changer le camp), récapitulatif pour les membres une fois la partie terminée seulement |
 | scripts | `GET /scripts` · `GET /scripts/{id}` | Bearer JWT ; catalogue public (rôles sans ordre de nuit ni consignes au conteur) |
 
-Un compte = un pseudo unique + un mot de passe (conteur comme joueurs).
+Un compte = un pseudo unique, sans tenir compte de la casse (« Evan » = « evan »), + un mot de passe (conteur comme joueurs).
 Un joueur ne reçoit jamais le rôle ou le statut caché d'un autre : le serveur filtre.
 
 **Authentification** : `login` renvoie un access token (en-tête `Authorization: Bearer <token>`) et pose le
@@ -147,7 +160,8 @@ src/
 ├── db/            pool, migrations, schéma, repository générique, model + repository par table
 ├── modules/       fonctionnalités HTTP (auth, user, game, game/night) : mod.rs (routes), handler, service, dto
 ├── seed/          données de référence (data/scripts/*.json) et comptes de test
-└── bin/seed.rs    seeder en ligne de commande
+├── bin/seed.rs    seeder en ligne de commande
+└── bin/openapi.rs écrit openapi.json, source des types du front
 data/scripts/      scripts et rôles (Trouble Brewing), embarqués dans le binaire
 ```
 
@@ -157,7 +171,7 @@ Rien n'importe `app` (sauf `main.rs` et les tests), et **aucun module n'importe 
 ```mermaid
 flowchart TD
     %% ───────────── Points d'entrée ─────────────
-    main["<b>main.rs</b><br/>charge .env + Config<br/>lance app::server::run"]
+    main["<b>main.rs</b><br/>charge .env + Config<br/>lance botc::app::server::run"]
     tests["<b>tests/</b><br/>Cucumber · repository · health<br/>utilisent build_app et db"]
 
     %% ───────────── Racine ─────────────
@@ -294,8 +308,11 @@ Le nom JSON (`COMMENT_NOT_FOUND`), le statut et le schéma OpenAPI en découlent
 
 ### Migrations
 
-Une migration déjà appliquée sur un environnement partagé ne se modifie pas : on en crée une nouvelle.
-Après modification d'une migration en local, vider la base locale (`docker compose down -v && docker compose up -d`).
+Une migration par table (`create_<table>`), qui crée la table dans sa forme finale (colonnes, index,
+contraintes, trigger) : pas d'`ALTER TABLE`. Tant qu'aucune base n'a de données à conserver, une évolution du
+schéma modifie la migration de la table concernée et impose de recréer la base
+(`docker compose down -v && docker compose up -d`, base de test comprise). Dès qu'une base doit être conservée
+(production), on revient à des migrations additives : une nouvelle migration par changement.
 
 ---
 

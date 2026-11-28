@@ -123,7 +123,6 @@ mod tests {
             "/api/games/{id}/cards/{position}/pick",
             "/api/games/{id}/night",
             "/api/games/{id}/night/prompt/respond",
-            "/api/games/{id}/roles",
             "/api/games/{id}/day",
             "/api/games/{id}/day/end",
             "/api/games/{id}/day/slay",

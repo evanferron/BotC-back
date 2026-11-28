@@ -22,6 +22,15 @@ Feature: Nuit automatique
         And le rôle "empath" a reçu 1 message
         And la nuit est résolue sans mort
 
+    Scenario: Une étape ajoutée après la résolution rouvre la nuit
+        Given le conteur choisit la composition "imp", "poisoner", "washerwoman", "chef", "empath"
+        And "Conteur" a lancé la partie
+        And toutes les cartes sont choisies
+        When le rôle "poisoner" désigne le rôle "chef"
+        Then la nuit est résolue sans mort
+        When le conteur ajoute une étape à la nuit
+        Then la nuit n'est pas résolue
+
     Scenario: Le Diable tue, quel que soit l'ordre des réponses
         Given le conteur choisit la composition "imp", "poisoner", "monk", "soldier", "mayor"
         And "Conteur" a lancé la partie
@@ -45,6 +54,18 @@ Feature: Nuit automatique
         And le rôle "monk" désigne le rôle "mayor"
         And le rôle "imp" désigne le rôle "mayor"
         Then la nuit est résolue sans mort
+
+    Scenario: Le Moine ne peut pas se protéger lui-même
+        Given le conteur choisit la composition "imp", "poisoner", "monk", "soldier", "mayor"
+        And "Conteur" a lancé la partie
+        And toutes les cartes sont choisies
+        And le conteur termine la nuit sans mort
+        And le conteur termine le jour
+        Then la demande du rôle "monk" interdit de se désigner soi-même
+        And la demande du rôle "imp" permet de se désigner soi-même
+        When le rôle "monk" tente de se désigner lui-même
+        Then le statut de la réponse est 400
+        And le rôle "monk" a une demande
 
     Scenario: Le Moine empoisonné ne protège pas
         Given le conteur choisit la composition "imp", "poisoner", "monk", "soldier", "mayor"

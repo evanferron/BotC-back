@@ -16,7 +16,7 @@ use tower::ServiceExt;
 async fn app() -> (axum::Router, Arc<AtomicBool>) {
     let state = common::test_state().await;
     let shutting_down = state.shutting_down.clone();
-    (app::app::build_app(state), shutting_down)
+    (botc::app::build_app(state), shutting_down)
 }
 
 async fn get(app: &axum::Router, uri: &str) -> (StatusCode, serde_json::Value) {

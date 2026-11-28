@@ -9,6 +9,10 @@ pub struct Script {
     pub id: String,
     pub name: String,
     pub description: Option<String>,
+    /// Place des informations des Sbires dans la première nuit (échelle de `first_night_order`).
+    pub minion_info_order: i32,
+    /// Place des informations du Démon dans la première nuit.
+    pub demon_info_order: i32,
 }
 
 /// Modèle pour les insertions (INSERT INTO).
@@ -19,4 +23,6 @@ pub struct NewScript {
     pub id: String,
     pub name: String,
     pub description: Option<String>,
+    pub minion_info_order: i32,
+    pub demon_info_order: i32,
 }

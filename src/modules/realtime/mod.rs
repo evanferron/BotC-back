@@ -4,13 +4,16 @@
 //! recharge alors ce qu'il affiche par l'API REST, qui filtre déjà ce que chacun a le droit de voir.
 //! Aucun rôle ni information de nuit ne transite donc par le WebSocket.
 //!
-//! - [`hub`] : un canal de diffusion par partie, en mémoire (une seule instance du serveur) ;
+//! - [`hub`] : un canal de diffusion par partie, en mémoire (une seule instance du serveur), dont
+//!   chaque signal porte ses destinataires ;
+//! - [`notify`] : ce que les services déclarent pendant une requête (destinataires, écrans à fermer) ;
 //! - [`publish`] : couche HTTP qui signale la partie après chaque action réussie ;
 //! - [`session`] : déroulé d'une connexion (authentification, abonnement, relais des signaux).
 
 pub mod dto;
 mod handler;
 pub mod hub;
+pub mod notify;
 pub mod publish;
 mod session;
 

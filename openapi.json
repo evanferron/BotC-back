@@ -1,0 +1,6287 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "botc",
+    "description": "API de la PWA compagnon de Blood on the Clocktower — Axum + Diesel + PostgreSQL",
+    "license": {
+      "name": ""
+    },
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/auth/login": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Authentification réussie",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Identifiants incorrects",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données invalides (VALIDATION_FAILED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "logout",
+        "responses": {
+          "204": {
+            "description": "Déconnexion réussie — cookie supprimé"
+          }
+        }
+      }
+    },
+    "/api/auth/refresh": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "refresh",
+        "parameters": [
+          {
+            "name": "refresh_token",
+            "in": "cookie",
+            "description": "Refresh token HttpOnly",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Token renouvelé",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Refresh token absent ou invalide, ou compte supprimé",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Utilisateur créé",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Pseudo déjà utilisé (PSEUDO_ALREADY_USED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données invalides (VALIDATION_FAILED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/games": {
+      "get": {
+        "tags": [
+          "games"
+        ],
+        "summary": "Parties dont le compte est membre (conteur ou joueur), les plus récentes d'abord.",
+        "operationId": "get_all",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Numéro de page (défaut : 1)",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "description": "Éléments par page (défaut : 20, max : 100)",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_GameResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Paramètres de pagination invalides",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "games"
+        ],
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateGameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données invalides (VALIDATION_FAILED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/join": {
+      "post": {
+        "tags": [
+          "games"
+        ],
+        "summary": "Rejoint une partie avec son code. Idempotent : un joueur déjà inscrit retrouve sa place.",
+        "operationId": "join",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinGameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Partie rejointe (ou déjà rejointe)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinGameResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Aucune partie avec ce code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Partie lancée, pleine, ou conteur de la partie",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données invalides (VALIDATION_FAILED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}": {
+      "get": {
+        "tags": [
+          "games"
+        ],
+        "summary": "Partie réservée à ses membres (conteur ou joueur) : 404 pour les autres.",
+        "operationId": "get_by_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "games"
+        ],
+        "operationId": "delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Game supprimé"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/cards": {
+      "get": {
+        "tags": [
+          "games"
+        ],
+        "summary": "Cartes de la distribution : positions et disponibilité, rôles inclus pour le conteur seulement.",
+        "operationId": "get_cards",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DistributionResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/cards/{position}/pick": {
+      "post": {
+        "tags": [
+          "games"
+        ],
+        "summary": "Choisit une carte face cachée. Le joueur dont c'est le tour envoie `{}` ;\nle conteur peut choisir à sa place avec `{ \"player_id\": … }`.",
+        "operationId": "pick_card",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "position",
+            "in": "path",
+            "description": "Position de la carte",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickCardRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PickCardResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Pas le tour de ce joueur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Carte déjà prise ou partie hors distribution",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données invalides (VALIDATION_FAILED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/close": {
+      "post": {
+        "tags": [
+          "table"
+        ],
+        "summary": "Ferme la table : la partie se termine pour tous, sans vainqueur.",
+        "operationId": "close",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Table fermée"
+          },
+          "403": {
+            "description": "Réservé au conteur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Partie déjà finie (WRONG_PHASE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/composition": {
+      "get": {
+        "tags": [
+          "composition"
+        ],
+        "summary": "Composition de la partie et répartition conseillée pour son nombre de joueurs.",
+        "operationId": "get_composition",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompositionResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Réservé au conteur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "composition"
+        ],
+        "summary": "Choisit les rôles en jeu, pendant le lobby. Une liste vide revient au tirage au hasard.",
+        "operationId": "set_composition",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetCompositionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompositionResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Réservé au conteur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Partie déjà lancée (WRONG_PHASE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Composition injouable (INVALID_COMPOSITION)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/composition/draw": {
+      "post": {
+        "tags": [
+          "composition"
+        ],
+        "summary": "Tire une composition au hasard selon la répartition conseillée. Rien n'est enregistré.",
+        "operationId": "draw",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DrawnCompositionResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Réservé au conteur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/composition/suggestions": {
+      "get": {
+        "tags": [
+          "composition"
+        ],
+        "summary": "Compositions conseillées (ex. « Découverte » pour les débutants), adaptées au nombre de joueurs.",
+        "operationId": "get_suggestions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CompositionSuggestion"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Réservé au conteur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/day": {
+      "get": {
+        "tags": [
+          "day"
+        ],
+        "summary": "État du jour : nominations, votes (publics), seuil et joueur sur l'échafaud.",
+        "operationId": "get_day",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/day/council": {
+      "post": {
+        "tags": [
+          "day"
+        ],
+        "summary": "Ouvre ou ferme le conseil.",
+        "operationId": "set_council",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CouncilRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Conseil ouvert ou fermé"
+          },
+          "403": {
+            "description": "Réservé au conteur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Hors du jour, ou vote en cours (WRONG_PHASE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/day/end": {
+      "post": {
+        "tags": [
+          "day"
+        ],
+        "summary": "Fin du jour : exécution du joueur sur l'échafaud, puis nuit suivante ou victoire du Maire.",
+        "operationId": "end_day",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndDayRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndDayResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Réservé au conteur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Hors du jour, ou vote en cours (WRONG_PHASE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/day/slay": {
+      "post": {
+        "tags": [
+          "day"
+        ],
+        "summary": "Tir du Pourfendeur, annoncé à voix haute et saisi par le conteur. Ne tue que si le tireur est\nvraiment le Pourfendeur, en état d'agir, n'a pas encore tiré, et vise le Démon ; la cible meurt\nalors et le jour se termine. Un bluff ne fait rien.",
+        "operationId": "slay",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SlayRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlayResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Réservé au conteur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PLAYER_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Hors du jour, ou vote en cours (WRONG_PHASE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/dev/fill": {
+      "post": {
+        "tags": [
+          "games"
+        ],
+        "summary": "Développement uniquement (404 `ROUTE_NOT_FOUND` en production) : complète la table avec les\ncomptes de test `joueur1` à `joueur15`.",
+        "operationId": "dev_fill",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlayerResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Réservé au conteur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Partie déjà lancée",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/end": {
+      "post": {
+        "tags": [
+          "end"
+        ],
+        "summary": "Le conteur déclare la fin de la partie (ou corrige le camp d'une partie terminée).",
+        "operationId": "end_game",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndGameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndGameResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Réservé au conteur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Partie pas encore commencée (WRONG_PHASE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données invalides (VALIDATION_FAILED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/grimoire": {
+      "get": {
+        "tags": [
+          "grimoire"
+        ],
+        "summary": "Grimoire : chaque joueur avec son état complet (rôle réel, rôle affiché, façade, équipe, note).",
+        "operationId": "get_grimoire",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GrimoirePlayerResponse"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Réservé au conteur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/journal": {
+      "get": {
+        "tags": [
+          "journal"
+        ],
+        "summary": "Journal de la partie pour le conteur : chaque action, choix de nuit et information compris.",
+        "operationId": "get_journal",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Réservé au conteur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/leave": {
+      "post": {
+        "tags": [
+          "games"
+        ],
+        "summary": "Le joueur connecté quitte la partie. En cours de partie, sa place et son rôle restent au\ngrimoire et le conteur agit pour lui.",
+        "operationId": "leave",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Partie quittée"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Distribution en cours, partie finie, ou conteur de la partie",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/messages": {
+      "get": {
+        "tags": [
+          "night"
+        ],
+        "summary": "Messages reçus par le joueur.",
+        "operationId": "get_messages",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MessageResponse"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/messages/{message_id}/read": {
+      "post": {
+        "tags": [
+          "night"
+        ],
+        "summary": "Le joueur a lu un message.",
+        "operationId": "read_message",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "message_id",
+            "in": "path",
+            "description": "UUID du message",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Message lu"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/night": {
+      "get": {
+        "tags": [
+          "night"
+        ],
+        "summary": "Étapes de la nuit en cours (ou de la dernière nuit jouée).",
+        "operationId": "get_night",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NightResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Réservé au conteur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/night/end": {
+      "post": {
+        "tags": [
+          "night"
+        ],
+        "summary": "Clôt la nuit : morts annoncés, passage au jour.",
+        "operationId": "end_night",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndNightRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndNightResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Hors de la nuit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données invalides (VALIDATION_FAILED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/night/prompt": {
+      "get": {
+        "tags": [
+          "night"
+        ],
+        "summary": "Demande en cours du joueur, ou `null` : même forme pour tous.",
+        "operationId": "get_prompt",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NightPromptResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Réservé aux joueurs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/night/prompt/respond": {
+      "post": {
+        "tags": [
+          "night"
+        ],
+        "summary": "Le joueur envoie son choix.",
+        "operationId": "respond",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Choix envoyé"
+          },
+          "400": {
+            "description": "Choix au mauvais format",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Aucune demande en cours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données invalides (VALIDATION_FAILED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/night/start": {
+      "post": {
+        "tags": [
+          "night"
+        ],
+        "summary": "Fait tomber la nuit depuis le jour.",
+        "operationId": "start_night",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Nuit commencée"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Pas pendant le jour",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/night/steps": {
+      "post": {
+        "tags": [
+          "night"
+        ],
+        "summary": "Ajoute une étape à la fin de la nuit.",
+        "operationId": "add_step",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddStepRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Étape ajoutée"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Hors de la nuit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données invalides (VALIDATION_FAILED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/night/steps/{step_id}/activate": {
+      "post": {
+        "tags": [
+          "night"
+        ],
+        "summary": "Active une étape : le joueur concerné reçoit sa demande.",
+        "operationId": "activate_step",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "step_id",
+            "in": "path",
+            "description": "UUID de l'étape",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Étape activée"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Étape déjà activée, rôle absent ou hors de la nuit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/night/steps/{step_id}/resolve": {
+      "post": {
+        "tags": [
+          "night"
+        ],
+        "summary": "Accepte, modifie ou ignore le choix d'un joueur (ou choisit à sa place).",
+        "operationId": "resolve_step",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "step_id",
+            "in": "path",
+            "description": "UUID de l'étape",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveStepRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Étape résolue"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données invalides (VALIDATION_FAILED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/night/steps/{step_id}/skip": {
+      "post": {
+        "tags": [
+          "night"
+        ],
+        "summary": "Passe une étape.",
+        "operationId": "skip_step",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "step_id",
+            "in": "path",
+            "description": "UUID de l'étape",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Étape passée"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/nominations": {
+      "post": {
+        "tags": [
+          "day"
+        ],
+        "summary": "Enregistre une nomination. La Vierge s'applique automatiquement, sauf si le conteur la neutralise.",
+        "operationId": "nominate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NominateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NominateResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Réservé au conteur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Joueur inconnu (PLAYER_NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Hors du jour, ou nomination interdite (NOMINATION_NOT_ALLOWED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/nominations/{nomination_id}": {
+      "delete": {
+        "tags": [
+          "day"
+        ],
+        "summary": "Annule une nomination ; un vote en cours est effacé et les votes fantômes sont rendus.",
+        "operationId": "cancel_nomination",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "nomination_id",
+            "in": "path",
+            "description": "UUID de la nomination",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Nomination annulée"
+          },
+          "403": {
+            "description": "Réservé au conteur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOMINATION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Vote déjà clos (INVALID_NOMINATION_STATE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/nominations/{nomination_id}/close-vote": {
+      "post": {
+        "tags": [
+          "day"
+        ],
+        "summary": "Le conteur clôt le vote sans attendre : ceux qui n'ont pas voté comptent contre.",
+        "operationId": "close_vote",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "nomination_id",
+            "in": "path",
+            "description": "UUID de la nomination",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Vote clos"
+          },
+          "403": {
+            "description": "Réservé au conteur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOMINATION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Vote non ouvert (INVALID_NOMINATION_STATE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/nominations/{nomination_id}/open-vote": {
+      "post": {
+        "tags": [
+          "day"
+        ],
+        "summary": "Ouvre le vote sur une nomination.",
+        "operationId": "open_vote",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "nomination_id",
+            "in": "path",
+            "description": "UUID de la nomination",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Vote ouvert"
+          },
+          "403": {
+            "description": "Réservé au conteur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOMINATION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Vote déjà ouvert ou déjà fait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/nominations/{nomination_id}/vote": {
+      "post": {
+        "tags": [
+          "day"
+        ],
+        "summary": "Vote d'un joueur, définitif. Le vote se clôt tout seul quand tout le monde a répondu.",
+        "operationId": "vote",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "nomination_id",
+            "in": "path",
+            "description": "UUID de la nomination",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Vote enregistré"
+          },
+          "403": {
+            "description": "Conteur, ou mort sans vote fantôme (CANNOT_VOTE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOMINATION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Vote clos, ou déjà voté (ALREADY_VOTED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/pause": {
+      "post": {
+        "tags": [
+          "table"
+        ],
+        "summary": "Met la partie en pause : plus rien n'avance (réponses, votes, phases) jusqu'à la reprise.",
+        "operationId": "pause",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Partie en pause"
+          },
+          "403": {
+            "description": "Réservé au conteur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Partie pas en cours (WRONG_PHASE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/players": {
+      "get": {
+        "tags": [
+          "games"
+        ],
+        "summary": "Joueurs de la partie, dans l'ordre d'arrivée (vue publique, sans rôle).",
+        "operationId": "get_players",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlayerResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/players/{player_id}": {
+      "delete": {
+        "tags": [
+          "games"
+        ],
+        "summary": "Le conteur exclut un joueur. En cours de partie, sa place et son rôle restent au grimoire.",
+        "operationId": "kick_player",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "player_id",
+            "in": "path",
+            "description": "UUID du joueur",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Joueur exclu"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Réservé au conteur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Distribution en cours ou partie finie (WRONG_PHASE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/players/{player_id}/messages": {
+      "post": {
+        "tags": [
+          "night"
+        ],
+        "summary": "Envoie une information privée à un joueur.",
+        "operationId": "send_message",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "player_id",
+            "in": "path",
+            "description": "UUID du joueur destinataire",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendMessageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/players/{player_id}/state": {
+      "put": {
+        "tags": [
+          "grimoire"
+        ],
+        "summary": "Corrige l'état d'un joueur. Seuls les champs envoyés changent ; chaque correction est journalisée.",
+        "operationId": "update_player_state",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "player_id",
+            "in": "path",
+            "description": "UUID du joueur",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePlayerStateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GrimoirePlayerResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Rôle hors du script (BAD_REQUEST)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Réservé au conteur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PLAYER_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Partie pas en cours (WRONG_PHASE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/resume": {
+      "post": {
+        "tags": [
+          "table"
+        ],
+        "summary": "Reprend la partie mise en pause.",
+        "operationId": "resume",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Partie reprise"
+          },
+          "403": {
+            "description": "Réservé au conteur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Partie pas en cours (WRONG_PHASE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/seats": {
+      "put": {
+        "tags": [
+          "grimoire"
+        ],
+        "summary": "Réordonne la table pour reproduire les places réelles. Renvoie le grimoire dans le nouvel ordre.",
+        "operationId": "reorder_seats",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderSeatsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GrimoirePlayerResponse"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Réservé au conteur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Pas de places avant la distribution, ni après la fin (WRONG_PHASE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "La liste ne contient pas exactement les joueurs de la partie (VALIDATION_FAILED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/start": {
+      "post": {
+        "tags": [
+          "games"
+        ],
+        "summary": "Le conteur lance la partie : passage en distribution.\nSans composition choisie, une composition par défaut est tirée.",
+        "operationId": "start",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Réservé au conteur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Table incomplète ou partie déjà lancée",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/storyteller": {
+      "post": {
+        "tags": [
+          "table"
+        ],
+        "summary": "Le conteur passe la main à un joueur, qui quitte sa place (son rôle reste au grimoire).\nL'ancien conteur n'a plus accès à la partie.",
+        "operationId": "transfer_storyteller",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferStorytellerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Rôle de conteur transféré"
+          },
+          "403": {
+            "description": "Réservé au conteur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Partie ou joueur introuvable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Distribution en cours ou partie finie (WRONG_PHASE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/summary": {
+      "get": {
+        "tags": [
+          "end"
+        ],
+        "summary": "Récapitulatif d'une partie terminée : camp vainqueur et rôles révélés.",
+        "operationId": "get_summary",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SummaryResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Partie pas terminée (WRONG_PHASE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{id}/undo": {
+      "post": {
+        "tags": [
+          "journal"
+        ],
+        "summary": "Annule la dernière action du conteur (et ce qui l'a suivi).",
+        "operationId": "undo",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID du game",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UndoResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Réservé au conteur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Rien à annuler (NOTHING_TO_UNDO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/health/live": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Liveness : le process répond. N'accède pas à la base.",
+        "description": "À utiliser pour `livenessProbe` (Kubernetes) et le `HEALTHCHECK` Docker.",
+        "operationId": "live",
+        "responses": {
+          "200": {
+            "description": "Process opérationnel",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health/ready": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Readiness : le serveur peut traiter du trafic (base joignable, pas en cours d'arrêt).",
+        "description": "À utiliser pour `readinessProbe` (Kubernetes) et les load balancers.",
+        "operationId": "ready",
+        "responses": {
+          "200": {
+            "description": "Prêt à recevoir du trafic",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Base injoignable ou arrêt en cours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scripts": {
+      "get": {
+        "tags": [
+          "scripts"
+        ],
+        "summary": "Liste des scripts disponibles.",
+        "operationId": "get_all",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ScriptResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/scripts/{id}": {
+      "get": {
+        "tags": [
+          "scripts"
+        ],
+        "summary": "Un script et l'ensemble de ses rôles (textes publics, sans ordre de nuit).",
+        "operationId": "get_by_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identifiant du script, ex. trouble_brewing",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptDetailResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Script inconnu (SCRIPT_NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/users": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "operationId": "get_all",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Numéro de page (défaut : 1)",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "description": "Éléments par page (défaut : 20, max : 100)",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_UserResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/users/{id}": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "operationId": "get_by_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID de l'utilisateur",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "users"
+        ],
+        "operationId": "update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID de l'utilisateur",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUserRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Pseudo déjà utilisé (PSEUDO_ALREADY_USED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Données invalides (VALIDATION_FAILED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "users"
+        ],
+        "operationId": "delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "UUID de l'utilisateur",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Utilisateur supprimé"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Partie non terminée (ACCOUNT_IN_ACTIVE_GAME)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/ws": {
+      "get": {
+        "tags": [
+          "realtime"
+        ],
+        "summary": "Connexion temps réel d'un écran de partie.",
+        "description": "Après la poignée de main, le client envoie `{\"type\":\"hello\",\"token\":\"<accès>\",\"game_id\":\"…\"}`\ndans les 10 secondes. Le serveur répond `subscribed`, puis `game_changed` à chaque changement de\nla partie ; en cas de refus, `error` (`TOKEN_EXPIRED`, `INVALID_TOKEN`, `NOT_FOUND`…) puis\nfermeture. Le token voyage dans un message et non dans l'URL, qui finit dans les logs.",
+        "operationId": "connect",
+        "responses": {
+          "101": {
+            "description": "Connexion WebSocket établie"
+          },
+          "400": {
+            "description": "Requête qui n'est pas une demande de WebSocket"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ActionKind": {
+        "type": "string",
+        "description": "Gabarit d'action d'un rôle, qui détermine l'écran affiché au joueur\n(enum PostgreSQL `action_kind`, partagé avec `night_actions`).",
+        "enum": [
+          "None",
+          "ChooseOnePlayer",
+          "ChooseTwoPlayers",
+          "ChooseRole",
+          "Confirm"
+        ]
+      },
+      "ActionStatus": {
+        "type": "string",
+        "description": "Statut d'une action de nuit ou de jour (enum PostgreSQL `action_status`, partagé avec `day_actions`).",
+        "enum": [
+          "Pending",
+          "WaitingPlayer",
+          "Received",
+          "Accepted",
+          "Modified",
+          "Ignored",
+          "Skipped"
+        ]
+      },
+      "AddStepRequest": {
+        "type": "object",
+        "description": "Corps de `POST /games/{id}/night/steps` : étape ajoutée à la fin de la nuit.",
+        "required": [
+          "action_kind"
+        ],
+        "properties": {
+          "action_kind": {
+            "$ref": "#/components/schemas/ActionKind"
+          },
+          "actor_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "role_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "Alignment": {
+        "type": "string",
+        "description": "Alignement (enum PostgreSQL `alignment`), partagé avec `game_players` et `games.winner`.",
+        "enum": [
+          "Good",
+          "Evil"
+        ]
+      },
+      "CardResponse": {
+        "type": "object",
+        "description": "Une carte face cachée. `role` et `shown_role` ne sont remplis que pour le conteur.",
+        "required": [
+          "position"
+        ],
+        "properties": {
+          "picked_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Joueur qui a pris la carte (`None` tant qu'elle est libre)."
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "role": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RoleSummary",
+                "description": "Rôle réel (conteur uniquement)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shown_role": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RoleSummary",
+                "description": "Rôle vu par le joueur s'il diffère du rôle réel (conteur uniquement)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "CharacterType": {
+        "type": "string",
+        "description": "Type de personnage (enum PostgreSQL `character_type`).",
+        "enum": [
+          "Townsfolk",
+          "Outsider",
+          "Minion",
+          "Demon"
+        ]
+      },
+      "CompositionBreakdown": {
+        "type": "object",
+        "description": "Répartition des types de personnage conseillée pour le nombre de joueurs.",
+        "required": [
+          "townsfolk",
+          "outsiders",
+          "minions",
+          "demons"
+        ],
+        "properties": {
+          "demons": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "minions": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "outsiders": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "townsfolk": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "CompositionCard": {
+        "type": "object",
+        "description": "Carte d'une composition, côté conteur.",
+        "required": [
+          "role_id"
+        ],
+        "properties": {
+          "role_id": {
+            "type": "string",
+            "description": "Rôle réel."
+          },
+          "shown_role_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Rôle que le joueur croira avoir (l'Ivrogne). Absent pour l'Ivrogne : tiré parmi les\nVillageois absents de la partie."
+          }
+        },
+        "additionalProperties": false
+      },
+      "CompositionResponse": {
+        "type": "object",
+        "required": [
+          "random",
+          "cards"
+        ],
+        "properties": {
+          "cards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompositionCard"
+            }
+          },
+          "random": {
+            "type": "boolean",
+            "description": "Vrai si aucune composition n'est choisie : elle sera tirée au lancement."
+          },
+          "recommended": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CompositionBreakdown",
+                "description": "Répartition conseillée (sans l'effet du Baron, appliqué par le client)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "CompositionSuggestion": {
+        "type": "object",
+        "description": "Composition conseillée, construite pour le nombre de joueurs de la partie.",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "cards"
+        ],
+        "properties": {
+          "cards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompositionCard"
+            }
+          },
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "CouncilRequest": {
+        "type": "object",
+        "description": "Ouvre (`true`) ou ferme (`false`) le conseil.",
+        "required": [
+          "open"
+        ],
+        "properties": {
+          "open": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CreateGameRequest": {
+        "type": "object",
+        "required": [
+          "script_id",
+          "player_count"
+        ],
+        "properties": {
+          "player_count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Nombre de joueurs prévu (hors conteur).",
+            "example": 7
+          },
+          "script_id": {
+            "type": "string",
+            "example": "trouble_brewing"
+          }
+        },
+        "additionalProperties": false
+      },
+      "DayResponse": {
+        "type": "object",
+        "description": "État du jour, identique pour tous les membres : tout y est public.",
+        "required": [
+          "round",
+          "status",
+          "alive_count",
+          "threshold",
+          "eligible_voter_ids",
+          "nominations"
+        ],
+        "properties": {
+          "alive_count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Vivants encore à table : base du seuil (un joueur parti ne vote plus)."
+          },
+          "eligible_voter_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Joueurs qui peuvent encore voter, encore à table : vivants, et morts avec leur vote fantôme."
+          },
+          "nominations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NominationResponse"
+            },
+            "description": "Nominations du jour, dans l'ordre (les annulées sont exclues)."
+          },
+          "on_the_block": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Joueur qui serait exécuté si le jour finissait maintenant."
+          },
+          "round": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "$ref": "#/components/schemas/GameStatus"
+          },
+          "threshold": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Voix pour nécessaires pour monter sur l'échafaud : la moitié de `alive_count`, arrondie\nau-dessus."
+          }
+        }
+      },
+      "DistributionResponse": {
+        "type": "object",
+        "description": "État de la distribution, selon le lecteur.",
+        "required": [
+          "cards"
+        ],
+        "properties": {
+          "cards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CardResponse"
+            }
+          },
+          "current_picker_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Joueur dont c'est le tour (`None` quand toutes les cartes sont prises)."
+          },
+          "my_role": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RoleSummary",
+                "description": "Rôle du joueur qui lit, tel qu'il le voit (`None` pour le conteur ou avant d'avoir pioché)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "DrawnCompositionResponse": {
+        "type": "object",
+        "description": "Composition proposée (tirage ou suggestion), pas encore enregistrée.",
+        "required": [
+          "cards"
+        ],
+        "properties": {
+          "cards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompositionCard"
+            }
+          }
+        }
+      },
+      "EndDayRequest": {
+        "type": "object",
+        "description": "Fin du jour décidée par le conteur.",
+        "properties": {
+          "execute": {
+            "type": "boolean",
+            "description": "Exécuter le joueur sur l'échafaud (vrai par défaut). `false` : le conteur passe outre."
+          },
+          "suppress_abilities": {
+            "type": "boolean",
+            "description": "Neutralise le Maire (empoisonné par exemple)."
+          }
+        },
+        "additionalProperties": false
+      },
+      "EndDayResponse": {
+        "type": "object",
+        "required": [
+          "game_status"
+        ],
+        "properties": {
+          "executed_player_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "game_status": {
+            "$ref": "#/components/schemas/GameStatus"
+          },
+          "winner": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Alignment",
+                "description": "Renseigné si la partie se termine (Maire, Saint, Démon exécuté, deux vivants)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "EndGameRequest": {
+        "type": "object",
+        "description": "Déclaration de fin par le conteur. Sur une partie déjà terminée, corrige le camp ou la raison.",
+        "required": [
+          "winner"
+        ],
+        "properties": {
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Raison annoncée (ex. « Le Démon a été exécuté »)."
+          },
+          "winner": {
+            "$ref": "#/components/schemas/Alignment"
+          }
+        },
+        "additionalProperties": false
+      },
+      "EndGameResponse": {
+        "type": "object",
+        "required": [
+          "game_status",
+          "winner"
+        ],
+        "properties": {
+          "game_status": {
+            "$ref": "#/components/schemas/GameStatus"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "winner": {
+            "$ref": "#/components/schemas/Alignment"
+          }
+        }
+      },
+      "EndNightRequest": {
+        "type": "object",
+        "description": "Corps de `POST /games/{id}/night/end`.",
+        "properties": {
+          "deaths": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Joueurs morts cette nuit, annoncés au lever du jour (liste éventuellement vide)."
+          }
+        },
+        "additionalProperties": false
+      },
+      "EndNightResponse": {
+        "type": "object",
+        "description": "Réponse de `POST /games/{id}/night/end`.",
+        "required": [
+          "skipped_step_ids",
+          "game_status"
+        ],
+        "properties": {
+          "game_status": {
+            "$ref": "#/components/schemas/GameStatus",
+            "description": "`Day`, ou `Ended` si la partie s'arrête à l'aube (Démon mort, deux vivants)."
+          },
+          "skipped_step_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Étapes laissées sans suite, passées automatiquement."
+          }
+        }
+      },
+      "ErrorCode": {
+        "type": "string",
+        "description": "Code d'erreur stable renvoyé dans le champ `code` (ex: `POST_NOT_FOUND`).",
+        "enum": [
+          "BAD_REQUEST",
+          "MALFORMED_JSON",
+          "INVALID_PATH_PARAM",
+          "INVALID_QUERY",
+          "VALIDATION_FAILED",
+          "UNSUPPORTED_MEDIA_TYPE",
+          "PAYLOAD_TOO_LARGE",
+          "UNAUTHORIZED",
+          "INVALID_TOKEN",
+          "TOKEN_EXPIRED",
+          "INVALID_CREDENTIALS",
+          "FORBIDDEN",
+          "NOT_FOUND",
+          "ROUTE_NOT_FOUND",
+          "METHOD_NOT_ALLOWED",
+          "CONFLICT",
+          "RATE_LIMITED",
+          "REQUEST_TIMEOUT",
+          "SERVICE_UNAVAILABLE",
+          "INTERNAL",
+          "USER_NOT_FOUND",
+          "PSEUDO_ALREADY_USED",
+          "INVALID_CURRENT_PASSWORD",
+          "ACCOUNT_IN_ACTIVE_GAME",
+          "SCRIPT_NOT_FOUND",
+          "GAME_NOT_FOUND",
+          "ROOM_CODE_NOT_FOUND",
+          "PLAYER_NOT_FOUND",
+          "GAME_ALREADY_STARTED",
+          "GAME_FULL",
+          "REMOVED_FROM_GAME",
+          "TABLE_INCOMPLETE",
+          "WRONG_PHASE",
+          "NOT_YOUR_TURN",
+          "CARD_NOT_AVAILABLE",
+          "INVALID_COMPOSITION",
+          "NOTHING_TO_UNDO",
+          "GAME_PAUSED",
+          "NIGHT_STEP_NOT_FOUND",
+          "INVALID_STEP_STATE",
+          "MESSAGE_NOT_FOUND",
+          "NOMINATION_NOT_FOUND",
+          "NOMINATION_NOT_ALLOWED",
+          "INVALID_NOMINATION_STATE",
+          "ALREADY_VOTED",
+          "CANNOT_VOTE"
+        ]
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "description": "Corps des réponses d'erreur (`application/problem+json`, RFC 9457).",
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "detail"
+        ],
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode",
+            "description": "Code stable, à utiliser côté client pour identifier l'erreur."
+          },
+          "detail": {
+            "type": "string",
+            "description": "Message lisible.",
+            "example": "Game not found"
+          },
+          "errors": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Erreurs par champ (uniquement pour `VALIDATION_FAILED`).",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "example": {
+              "email": [
+                "Invalid email address"
+              ]
+            }
+          },
+          "request_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Identifiant de la requête (aussi dans l'en-tête `x-request-id` et les logs)."
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "example": 404,
+            "minimum": 0
+          },
+          "title": {
+            "type": "string",
+            "description": "Libellé du statut HTTP.",
+            "example": "Not Found"
+          },
+          "type": {
+            "type": "string",
+            "description": "Toujours `about:blank` : le type d'erreur est porté par `code`.",
+            "example": "about:blank"
+          }
+        }
+      },
+      "GameResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "room_code",
+          "storyteller_id",
+          "script_id",
+          "status",
+          "player_count",
+          "current_round",
+          "paused",
+          "storyteller_online",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "current_round": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "end_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Raison de la fin, annoncée avec le camp vainqueur."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "paused": {
+            "type": "boolean",
+            "description": "Mise en pause par le conteur : rien n'avance jusqu'à la reprise."
+          },
+          "player_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "room_code": {
+            "type": "string"
+          },
+          "script_id": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/GameStatus"
+          },
+          "storyteller_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storyteller_online": {
+            "type": "boolean",
+            "description": "Le conteur a un écran ouvert sur la partie (connexion temps réel). Renseigné seulement par\n`GET /games/{id}`, `false` ailleurs."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "winner": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Alignment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "GameStatus": {
+        "type": "string",
+        "description": "Phase de la partie (enum PostgreSQL `game_status`), dans l'ordre du déroulé.",
+        "enum": [
+          "Lobby",
+          "Distribution",
+          "FirstNight",
+          "Day",
+          "Council",
+          "Voting",
+          "Night",
+          "Ended"
+        ]
+      },
+      "GrimoirePlayerResponse": {
+        "type": "object",
+        "description": "Joueur tel que le conteur le voit : tout, y compris ce qui est caché aux autres.",
+        "required": [
+          "id",
+          "user_id",
+          "pseudo",
+          "is_alive",
+          "has_ghost_vote",
+          "tokens",
+          "has_left",
+          "joined_at"
+        ],
+        "properties": {
+          "alignment": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Alignment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "has_ghost_vote": {
+            "type": "boolean"
+          },
+          "has_left": {
+            "type": "boolean",
+            "description": "Parti en cours de partie : le conteur agit pour lui."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_alive": {
+            "type": "boolean"
+          },
+          "joined_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pseudo": {
+            "type": "string"
+          },
+          "registered_role": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RoleSummary",
+                "description": "Rôle sous lequel les capacités le perçoivent (l'Espion, le Reclus), s'il diffère du rôle réel."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "role": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RoleSummary",
+                "description": "Rôle réel."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seat_position": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "shown_role": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RoleSummary",
+                "description": "Rôle que le joueur croit avoir, s'il diffère du rôle réel (l'Ivrogne)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tokens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TokenKind"
+            },
+            "description": "Statuts posés par le conteur (empoisonné, protégé…)."
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "HealthResponse": {
+        "type": "object",
+        "required": [
+          "status",
+          "version"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "ok"
+          },
+          "version": {
+            "type": "string",
+            "example": "0.1.0"
+          }
+        }
+      },
+      "JoinGameRequest": {
+        "type": "object",
+        "required": [
+          "room_code"
+        ],
+        "properties": {
+          "room_code": {
+            "type": "string",
+            "description": "Code de la partie donné par le conteur (casse et espaces ignorés).",
+            "example": "K7QM2X"
+          }
+        },
+        "additionalProperties": false
+      },
+      "JoinGameResponse": {
+        "type": "object",
+        "description": "Réponse de `POST /games/join` : la partie rejointe et la place du joueur.",
+        "required": [
+          "game",
+          "player_id"
+        ],
+        "properties": {
+          "game": {
+            "$ref": "#/components/schemas/GameResponse"
+          },
+          "player_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "JournalCategory": {
+        "type": "string",
+        "description": "Famille d'une ligne du journal (filtres du design C7 23a).",
+        "enum": [
+          "Setup",
+          "Night",
+          "Day",
+          "Correction",
+          "End"
+        ]
+      },
+      "JournalEntry": {
+        "type": "object",
+        "description": "Une ligne du journal, rédigée pour le conteur : il y voit tout, y compris le secret.",
+        "required": [
+          "seq",
+          "at",
+          "category",
+          "title",
+          "undone"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "category": {
+            "$ref": "#/components/schemas/JournalCategory"
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phase": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "« Nuit 2 », « Jour 2 », ou `None` hors partie."
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          },
+          "undone": {
+            "type": "boolean",
+            "description": "Événement défait par une annulation."
+          }
+        }
+      },
+      "JournalResponse": {
+        "type": "object",
+        "required": [
+          "entries"
+        ],
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JournalEntry"
+            },
+            "description": "Du plus récent au plus ancien."
+          },
+          "undo": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UndoableAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": [
+          "pseudo",
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "type": "string",
+            "example": "S3cur3P@ssword"
+          },
+          "pseudo": {
+            "type": "string",
+            "example": "Evan"
+          }
+        },
+        "additionalProperties": false
+      },
+      "MessageKind": {
+        "type": "string",
+        "description": "Forme d'un message du conteur (enum PostgreSQL `message_kind`),\nqui détermine l'écran affiché au joueur.",
+        "enum": [
+          "Text",
+          "Players",
+          "Roles",
+          "Number",
+          "YesNo",
+          "TeamInfo"
+        ]
+      },
+      "MessageResponse": {
+        "type": "object",
+        "description": "Message du conteur, vu par son destinataire.",
+        "required": [
+          "id",
+          "round_number",
+          "kind",
+          "payload",
+          "created_at"
+        ],
+        "properties": {
+          "content": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MessageKind"
+          },
+          "payload": {
+            "type": "object",
+            "description": "Selon `kind` : `{ \"player_ids\": [...] }`, `{ \"role_ids\": [...] }`, `{ \"number\": 2 }`,\n`{ \"answer\": true }`, ou pour TEAM_INFO `{ \"demon_ids\", \"minion_ids\", \"bluff_role_ids\" }`."
+          },
+          "read_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "round_number": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "NightPromptResponse": {
+        "type": "object",
+        "description": "Réponse de `GET /games/{id}/night/prompt` : même forme pour tous les joueurs.",
+        "properties": {
+          "prompt": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PromptResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "NightResponse": {
+        "type": "object",
+        "description": "Réponse de `GET /games/{id}/night` : la nuit en cours ou la dernière nuit jouée.",
+        "required": [
+          "round",
+          "is_first_night",
+          "steps",
+          "demon_bluffs",
+          "resolved",
+          "proposed_deaths",
+          "waiting_count"
+        ],
+        "properties": {
+          "demon_bluffs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoleSummary"
+            },
+            "description": "Rôles bluff du Démon (tirés à la première nuit)."
+          },
+          "is_first_night": {
+            "type": "boolean"
+          },
+          "proposed_deaths": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Morts calculés par la nuit automatique, à confirmer au lever du jour."
+          },
+          "resolved": {
+            "type": "boolean",
+            "description": "Toutes les étapes sont traitées : le conteur peut lever le jour."
+          },
+          "round": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NightStepResponse"
+            }
+          },
+          "waiting_count": {
+            "type": "integer",
+            "description": "Joueurs dont la nuit attend encore le choix.",
+            "minimum": 0
+          }
+        }
+      },
+      "NightStepResponse": {
+        "type": "object",
+        "description": "Une étape de nuit, vue par le conteur.",
+        "required": [
+          "id",
+          "step_order",
+          "action_type",
+          "action_kind",
+          "status",
+          "can_choose_self"
+        ],
+        "properties": {
+          "action_kind": {
+            "$ref": "#/components/schemas/ActionKind"
+          },
+          "action_type": {
+            "type": "string",
+            "description": "Rôle de l'étape, ou `minion_info`, `demon_info`, `custom`."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StepActor",
+                "description": "Joueur réveillé (`None` : rôle absent ou étape sans joueur unique)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_choose_self": {
+            "type": "boolean",
+            "description": "Le joueur de l'étape peut se désigner lui-même (le Moine : non), y compris quand le conteur\nchoisit à sa place."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reminder": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Consigne du script pour le conteur."
+          },
+          "role": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RoleSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "second_target_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ActionStatus"
+          },
+          "step_order": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "storyteller_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "target_role_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "NominateRequest": {
+        "type": "object",
+        "description": "Nomination saisie par le conteur, telle qu'annoncée à voix haute.",
+        "required": [
+          "nominee_id",
+          "nominator_id"
+        ],
+        "properties": {
+          "nominator_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Joueur qui nomme."
+          },
+          "nominee_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Joueur nommé."
+          },
+          "suppress_abilities": {
+            "type": "boolean",
+            "description": "Neutralise la Vierge (empoisonnée par exemple) : aucune capacité appliquée automatiquement."
+          }
+        },
+        "additionalProperties": false
+      },
+      "NominateResponse": {
+        "type": "object",
+        "required": [
+          "nomination",
+          "game_status"
+        ],
+        "properties": {
+          "game_status": {
+            "$ref": "#/components/schemas/GameStatus"
+          },
+          "nomination": {
+            "$ref": "#/components/schemas/NominationResponse"
+          },
+          "virgin": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/VirginOutcome",
+                "description": "Renseigné si la Vierge s'est déclenchée : le jour est fini, la nuit commence."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "NominationResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "nominee_id",
+          "status",
+          "yes_count",
+          "no_count",
+          "votes",
+          "executed"
+        ],
+        "properties": {
+          "executed": {
+            "type": "boolean",
+            "description": "Le joueur nommé a été exécuté à la fin du jour."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "no_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nominator_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "nominee_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/NominationStatus"
+          },
+          "votes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VoteResponse"
+            }
+          },
+          "yes_count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Voix pour, en direct pendant le vote, définitives à la clôture."
+          }
+        }
+      },
+      "NominationStatus": {
+        "type": "string",
+        "description": "Statut d'une nomination (enum PostgreSQL `nomination_status`).",
+        "enum": [
+          "Nominated",
+          "Voting",
+          "Closed",
+          "Cancelled"
+        ]
+      },
+      "PaginatedResponse_GameResponse": {
+        "type": "object",
+        "description": "Réponse paginée avec métadonnées.",
+        "required": [
+          "data",
+          "total",
+          "page",
+          "per_page",
+          "total_pages"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "room_code",
+                "storyteller_id",
+                "script_id",
+                "status",
+                "player_count",
+                "current_round",
+                "paused",
+                "storyteller_online",
+                "created_at",
+                "updated_at"
+              ],
+              "properties": {
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "current_round": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "end_reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Raison de la fin, annoncée avec le camp vainqueur."
+                },
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "paused": {
+                  "type": "boolean",
+                  "description": "Mise en pause par le conteur : rien n'avance jusqu'à la reprise."
+                },
+                "player_count": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "room_code": {
+                  "type": "string"
+                },
+                "script_id": {
+                  "type": "string"
+                },
+                "status": {
+                  "$ref": "#/components/schemas/GameStatus"
+                },
+                "storyteller_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "storyteller_online": {
+                  "type": "boolean",
+                  "description": "Le conteur a un écran ouvert sur la partie (connexion temps réel). Renseigné seulement par\n`GET /games/{id}`, `false` ailleurs."
+                },
+                "updated_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "winner": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Alignment"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "per_page": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_pages": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PaginatedResponse_UserResponse": {
+        "type": "object",
+        "description": "Réponse paginée avec métadonnées.",
+        "required": [
+          "data",
+          "total",
+          "page",
+          "per_page",
+          "total_pages"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "Représentation publique d'un utilisateur — ne contient jamais le hash du mot de passe.",
+              "required": [
+                "id",
+                "pseudo",
+                "created_at",
+                "updated_at"
+              ],
+              "properties": {
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "pseudo": {
+                  "type": "string"
+                },
+                "updated_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "per_page": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_pages": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PickCardRequest": {
+        "type": "object",
+        "description": "Corps de `POST /games/{id}/cards/{position}/pick`.\nLe conteur peut choisir à la place du joueur dont c'est le tour en donnant son `player_id`.",
+        "properties": {
+          "player_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PickCardResponse": {
+        "type": "object",
+        "description": "Réponse d'un choix de carte : uniquement le rôle affiché, jamais le rôle réel.",
+        "required": [
+          "position",
+          "player_id",
+          "role",
+          "game_status"
+        ],
+        "properties": {
+          "game_status": {
+            "$ref": "#/components/schemas/GameStatus",
+            "description": "Statut de la partie après le choix (`FirstNight` après la dernière carte)."
+          },
+          "player_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "role": {
+            "$ref": "#/components/schemas/RoleSummary"
+          }
+        }
+      },
+      "PlayerResponse": {
+        "type": "object",
+        "description": "Vue publique d'un joueur : ce que tout membre de la partie peut voir.\nNe contient jamais le rôle ni l'alignement.",
+        "required": [
+          "id",
+          "user_id",
+          "pseudo",
+          "is_alive",
+          "has_ghost_vote",
+          "has_left",
+          "is_online",
+          "joined_at"
+        ],
+        "properties": {
+          "has_ghost_vote": {
+            "type": "boolean"
+          },
+          "has_left": {
+            "type": "boolean",
+            "description": "Parti en cours de partie : sa place reste, le conteur agit pour lui."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_alive": {
+            "type": "boolean"
+          },
+          "is_online": {
+            "type": "boolean",
+            "description": "A un écran ouvert sur la partie (connexion temps réel)."
+          },
+          "joined_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "pseudo": {
+            "type": "string",
+            "description": "Pseudo du compte, affiché en partie."
+          },
+          "seat_position": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Place autour de la table, fixée par le conteur."
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "PromptResponse": {
+        "type": "object",
+        "description": "Demande en cours pour le joueur. Ne révèle ni le rôle ni la place de l'étape dans la nuit.",
+        "required": [
+          "step_id",
+          "action_kind",
+          "can_choose_self"
+        ],
+        "properties": {
+          "action_kind": {
+            "$ref": "#/components/schemas/ActionKind"
+          },
+          "can_choose_self": {
+            "type": "boolean",
+            "description": "Le joueur peut se désigner lui-même (le Moine : non) : l'écran grise sa propre ligne."
+          },
+          "step_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "required": [
+          "pseudo",
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "Mot de passe en clair (haché côté service)",
+            "example": "S3cur3P@ssword"
+          },
+          "pseudo": {
+            "type": "string",
+            "description": "Pseudo unique de l'utilisateur, affiché aux autres joueurs",
+            "example": "Evan"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RegisterResponse": {
+        "type": "object",
+        "description": "Utilisateur créé — ne contient jamais le hash du mot de passe.",
+        "required": [
+          "id",
+          "pseudo",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "pseudo": {
+            "type": "string"
+          }
+        }
+      },
+      "ReorderSeatsRequest": {
+        "type": "object",
+        "description": "Nouvel ordre de la table : tous les joueurs de la partie, chacun une fois, dans le sens des\naiguilles d'une montre. Le premier prend la place 1.",
+        "required": [
+          "player_ids"
+        ],
+        "properties": {
+          "player_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ResolveStepRequest": {
+        "type": "object",
+        "description": "Corps de `POST /games/{id}/night/steps/{step_id}/resolve`.",
+        "required": [
+          "decision"
+        ],
+        "properties": {
+          "choice": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StepChoice",
+                "description": "Choix final, obligatoire pour `Modified`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decision": {
+            "$ref": "#/components/schemas/StepDecision"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "RevealedPlayer": {
+        "type": "object",
+        "description": "Joueur révélé à la fin : tout est public.",
+        "required": [
+          "id",
+          "pseudo",
+          "is_alive"
+        ],
+        "properties": {
+          "alignment": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Alignment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_alive": {
+            "type": "boolean"
+          },
+          "pseudo": {
+            "type": "string"
+          },
+          "role": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RoleSummary",
+                "description": "Rôle réel en fin de partie."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seat_position": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "shown_role": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RoleSummary",
+                "description": "Rôle que le joueur croyait avoir, s'il différait (l'Ivrogne)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "RoleSummary": {
+        "type": "object",
+        "description": "Résumé d'un rôle, tel qu'un joueur peut le voir.",
+        "required": [
+          "id",
+          "name",
+          "character_type"
+        ],
+        "properties": {
+          "ability_description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "character_type": {
+            "$ref": "#/components/schemas/CharacterType"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "ScriptDetailResponse": {
+        "type": "object",
+        "description": "Script avec l'ensemble de ses rôles.",
+        "required": [
+          "id",
+          "name",
+          "roles"
+        ],
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScriptRoleResponse"
+            }
+          }
+        }
+      },
+      "ScriptResponse": {
+        "type": "object",
+        "description": "Script tel qu'il apparaît dans le catalogue.",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "ScriptRoleResponse": {
+        "type": "object",
+        "description": "Rôle d'un script, partie publique uniquement : ni ordre de nuit, ni consignes au conteur.",
+        "required": [
+          "id",
+          "name",
+          "character_type",
+          "default_alignment"
+        ],
+        "properties": {
+          "ability_description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "character_type": {
+            "$ref": "#/components/schemas/CharacterType"
+          },
+          "default_alignment": {
+            "$ref": "#/components/schemas/Alignment",
+            "description": "Équipe de départ du rôle (un Étranger est dans la bonne équipe)."
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "SendMessageRequest": {
+        "type": "object",
+        "description": "Corps de `POST /games/{id}/players/{player_id}/messages`.\nLes champs à fournir dépendent de `kind` (TEAM_INFO est réservé au moteur).",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "answer": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "YES_NO : réponse montrée."
+          },
+          "content": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MessageKind"
+          },
+          "night_action_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Étape de nuit à laquelle le message se rapporte."
+          },
+          "number": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "NUMBER : nombre montré."
+          },
+          "player_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "PLAYERS : joueurs montrés."
+          },
+          "role_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "ROLES : rôles montrés."
+          }
+        },
+        "additionalProperties": false
+      },
+      "SetCompositionRequest": {
+        "type": "object",
+        "description": "Composition choisie par le conteur. Une liste vide revient au tirage au hasard au lancement.",
+        "required": [
+          "cards"
+        ],
+        "properties": {
+          "cards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompositionCard"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "SlayRequest": {
+        "type": "object",
+        "description": "Tir du Pourfendeur, annoncé à voix haute et saisi par le conteur.",
+        "required": [
+          "shooter_id",
+          "target_id"
+        ],
+        "properties": {
+          "shooter_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Joueur qui dit pourfendre (vrai Pourfendeur ou bluff)."
+          },
+          "target_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SlayResponse": {
+        "type": "object",
+        "required": [
+          "target_died",
+          "game_status"
+        ],
+        "properties": {
+          "game_status": {
+            "$ref": "#/components/schemas/GameStatus"
+          },
+          "target_died": {
+            "type": "boolean",
+            "description": "La cible meurt : le jour se termine (nuit, ou fin de partie)."
+          },
+          "winner": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Alignment",
+                "description": "Renseigné si la mort du Démon termine la partie."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "StepActor": {
+        "type": "object",
+        "description": "Joueur réveillé par une étape.",
+        "required": [
+          "id",
+          "pseudo",
+          "is_alive",
+          "believes_role"
+        ],
+        "properties": {
+          "believes_role": {
+            "type": "boolean",
+            "description": "Vrai si le joueur n'a pas ce rôle mais croit l'avoir (l'Ivrogne)."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_alive": {
+            "type": "boolean"
+          },
+          "pseudo": {
+            "type": "string"
+          }
+        }
+      },
+      "StepChoice": {
+        "type": "object",
+        "description": "Choix d'un joueur, selon le gabarit de l'étape.",
+        "properties": {
+          "second_target_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "target_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "target_role_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "StepDecision": {
+        "type": "string",
+        "description": "Décision du conteur sur une étape.",
+        "enum": [
+          "Accepted",
+          "Modified",
+          "Ignored"
+        ]
+      },
+      "SummaryResponse": {
+        "type": "object",
+        "description": "Récapitulatif d'une partie terminée, identique pour tous les membres.",
+        "required": [
+          "rounds",
+          "players"
+        ],
+        "properties": {
+          "players": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RevealedPlayer"
+            }
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rounds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "winner": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Alignment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "TokenKind": {
+        "type": "string",
+        "description": "Statut posé par le conteur sur un joueur.",
+        "enum": [
+          "Poisoned",
+          "Drunk",
+          "Protected",
+          "RedHerring",
+          "Marked"
+        ]
+      },
+      "TokenResponse": {
+        "type": "object",
+        "description": "Access token renvoyé par login et refresh. Le refresh token est posé dans un cookie HttpOnly.",
+        "required": [
+          "access_token",
+          "expires_in",
+          "token_type"
+        ],
+        "properties": {
+          "access_token": {
+            "type": "string"
+          },
+          "expires_in": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Durée de vie de l'access token en secondes",
+            "minimum": 0
+          },
+          "token_type": {
+            "type": "string",
+            "description": "Toujours `Bearer`"
+          }
+        }
+      },
+      "TransferStorytellerRequest": {
+        "type": "object",
+        "description": "Joueur qui devient le conteur.",
+        "required": [
+          "player_id"
+        ],
+        "properties": {
+          "player_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "UndoResponse": {
+        "type": "object",
+        "required": [
+          "label"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "Action annulée."
+          }
+        }
+      },
+      "UndoableAction": {
+        "type": "object",
+        "description": "Dernière action du conteur que l'on peut annuler.",
+        "required": [
+          "label",
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "UpdatePlayerStateRequest": {
+        "type": "object",
+        "description": "Correction de l'état d'un joueur. Un champ absent n'est pas modifié ; `null` efface les champs\nfacultatifs (rôle affiché, rôle de façade, note).",
+        "properties": {
+          "alignment": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Alignment",
+                "description": "Équipe, indépendante du rôle."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "has_ghost_vote": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "is_alive": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Note privée (`null` : effacée)."
+          },
+          "registered_role_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Rôle de façade (`null` : son rôle réel)."
+          },
+          "role_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Rôle réel."
+          },
+          "shown_role_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Rôle que le joueur croit avoir (`null` : identique au rôle réel)."
+          },
+          "tokens": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/TokenKind"
+            },
+            "description": "Statuts : la liste complète remplace les statuts actuels (`[]` les retire tous)."
+          }
+        },
+        "additionalProperties": false
+      },
+      "UpdateUserRequest": {
+        "type": "object",
+        "description": "Tous les champs sont optionnels — seuls les champs fournis sont mis à jour.",
+        "properties": {
+          "current_password": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Mot de passe actuel — requis si new_password est fourni"
+          },
+          "new_password": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Nouveau mot de passe — requiert current_password"
+          },
+          "pseudo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "Evan"
+          }
+        },
+        "additionalProperties": false
+      },
+      "UserResponse": {
+        "type": "object",
+        "description": "Représentation publique d'un utilisateur — ne contient jamais le hash du mot de passe.",
+        "required": [
+          "id",
+          "pseudo",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "pseudo": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "VirginOutcome": {
+        "type": "object",
+        "description": "Capacité appliquée automatiquement à une nomination.",
+        "required": [
+          "executed_player_id"
+        ],
+        "properties": {
+          "executed_player_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Joueur exécuté sur-le-champ (celui qui a nommé la Vierge)."
+          }
+        }
+      },
+      "VoteRequest": {
+        "type": "object",
+        "description": "Vote d'un joueur. Définitif une fois envoyé.",
+        "required": [
+          "is_yes"
+        ],
+        "properties": {
+          "is_yes": {
+            "type": "boolean",
+            "description": "`true` = pour l'exécution. Un mort qui vote pour utilise son vote fantôme ;\n`false` lui permet de le garder."
+          }
+        },
+        "additionalProperties": false
+      },
+      "VoteResponse": {
+        "type": "object",
+        "description": "Vote public d'un joueur : à la table, les mains se lèvent.",
+        "required": [
+          "voter_id",
+          "is_yes",
+          "used_ghost_vote"
+        ],
+        "properties": {
+          "is_yes": {
+            "type": "boolean"
+          },
+          "used_ghost_vote": {
+            "type": "boolean"
+          },
+          "voter_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearer_auth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "health",
+      "description": "Vérification de l'état du serveur"
+    },
+    {
+      "name": "auth",
+      "description": "Authentification et gestion des tokens"
+    },
+    {
+      "name": "users",
+      "description": "Gestion des utilisateurs"
+    },
+    {
+      "name": "games",
+      "description": "Parties, lobby et distribution des rôles"
+    },
+    {
+      "name": "night",
+      "description": "Nuit, messages du conteur et rôles du script"
+    },
+    {
+      "name": "day",
+      "description": "Jour : conseil, nominations, votes et fin du jour"
+    },
+    {
+      "name": "grimoire",
+      "description": "Grimoire du conteur : état complet des joueurs, corrections et ordre de la table"
+    },
+    {
+      "name": "composition",
+      "description": "Composition choisie par le conteur pendant le lobby"
+    },
+    {
+      "name": "journal",
+      "description": "Journal du conteur et annulation de ses actions"
+    },
+    {
+      "name": "table",
+      "description": "Table en cours de partie : pause, conteur qui passe la main, fermeture"
+    },
+    {
+      "name": "end",
+      "description": "Fin de partie et rôles révélés"
+    },
+    {
+      "name": "scripts",
+      "description": "Catalogue des scripts et de leurs rôles"
+    },
+    {
+      "name": "realtime",
+      "description": "WebSocket : signale aux écrans d'une partie qu'elle a changé"
+    }
+  ]
+}

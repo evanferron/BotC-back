@@ -1,106 +1,33 @@
-//! Compositions conseillées : pour chaque script, des listes de rôles par ordre de préférence.
-//! Pour un nombre de joueurs donné, on prend les premiers rôles de chaque type selon la répartition
-//! conseillée : une même composition s'adapte ainsi de 5 à 15 joueurs. Fonctions pures.
+//! Compositions conseillées : pour chaque script, des listes de rôles par ordre de préférence
+//! (`presets` dans `data/scripts/`). Pour un nombre de joueurs donné, on prend les premiers rôles
+//! de chaque type selon la répartition conseillée : une même composition s'adapte ainsi de 5 à 15
+//! joueurs.
+
+use std::collections::HashMap;
+use std::sync::OnceLock;
 
 use crate::db::composition_template::model::CompositionTemplate;
 use crate::db::role::model::{CharacterType, Role};
 
-use super::draw::{BARON, baron_fits, good_counts};
+use super::draw::{baron_fits, good_counts};
 use super::rules::ChosenCard;
+use crate::modules::game::roles::BARON;
 
-/// Composition conseillée : rôles de chaque type, du plus au moins souhaité.
-#[derive(Debug)]
-pub struct Preset {
-    pub id: &'static str,
-    pub name: &'static str,
-    pub description: &'static str,
-    pub townsfolk: &'static [&'static str],
-    pub outsiders: &'static [&'static str],
-    pub minions: &'static [&'static str],
-    pub demons: &'static [&'static str],
-}
+/// Composition conseillée d'un script (`presets` dans `data/scripts/`).
+pub use crate::seed::PresetData as Preset;
 
-const TROUBLE_BREWING: &[Preset] = &[
-    Preset {
-        id: "discovery",
-        name: "Découverte",
-        description: "Pour une première partie : des rôles simples aux informations claires, \
-                      sans Ivrogne ni Baron.",
-        townsfolk: &[
-            "washerwoman",
-            "librarian",
-            "investigator",
-            "chef",
-            "empath",
-            "fortune_teller",
-            "undertaker",
-            "monk",
-            "slayer",
-            "soldier",
-            "ravenkeeper",
-            "virgin",
-            "mayor",
-        ],
-        outsiders: &["saint", "recluse"],
-        minions: &["poisoner", "scarlet_woman", "spy"],
-        demons: &["imp"],
-    },
-    Preset {
-        id: "balanced",
-        name: "Équilibrée",
-        description: "Le classique : beaucoup d'informations, mais l'Empoisonneur et \
-                      l'Ivrogne obligent à les recouper.",
-        townsfolk: &[
-            "fortune_teller",
-            "empath",
-            "investigator",
-            "undertaker",
-            "monk",
-            "slayer",
-            "washerwoman",
-            "ravenkeeper",
-            "virgin",
-            "chef",
-            "librarian",
-            "soldier",
-            "mayor",
-        ],
-        outsiders: &["drunk", "recluse", "saint"],
-        minions: &["poisoner", "scarlet_woman", "spy", "baron"],
-        demons: &["imp"],
-    },
-    Preset {
-        id: "chaos",
-        name: "Chaos",
-        description: "Pour joueurs confirmés : le Baron, l'Espion, l'Ivrogne et le Reclus \
-                      rendent chaque information douteuse.",
-        townsfolk: &[
-            "fortune_teller",
-            "empath",
-            "undertaker",
-            "ravenkeeper",
-            "investigator",
-            "washerwoman",
-            "librarian",
-            "chef",
-            "monk",
-            "slayer",
-            "virgin",
-            "mayor",
-            "soldier",
-        ],
-        outsiders: &["drunk", "recluse", "saint"],
-        minions: &["baron", "spy", "poisoner", "scarlet_woman"],
-        demons: &["imp"],
-    },
-];
-
-/// Compositions conseillées d'un script (aucune pour un script inconnu).
+/// Compositions conseillées d'un script (aucune pour un script inconnu). Lues une fois dans les
+/// scripts embarqués, déjà validés au démarrage par le seed.
 pub fn presets_for(script_id: &str) -> &'static [Preset] {
-    match script_id {
-        "trouble_brewing" => TROUBLE_BREWING,
-        _ => &[],
-    }
+    static PRESETS: OnceLock<HashMap<String, Vec<Preset>>> = OnceLock::new();
+    PRESETS
+        .get_or_init(|| {
+            crate::seed::load_scripts()
+                .map(|scripts| scripts.into_iter().map(|s| (s.id, s.presets)).collect())
+                .unwrap_or_default()
+        })
+        .get(script_id)
+        .map_or(&[], Vec::as_slice)
 }
 
 /// Construit la composition conseillée pour la répartition `template`. L'Ivrogne n'a pas de rôle
@@ -110,17 +37,17 @@ pub fn build_preset(
     template: &CompositionTemplate,
     preset: &Preset,
 ) -> Result<Vec<ChosenCard>, String> {
-    let take = |ids: &[&str], kind: CharacterType, count: i32| -> Result<Vec<String>, String> {
+    let take = |ids: &[String], kind: CharacterType, count: i32| -> Result<Vec<String>, String> {
         let count = usize::try_from(count).map_err(|_| "Invalid breakdown".to_string())?;
         let picked: Vec<String> = ids
             .iter()
             .filter(|id| {
                 roles
                     .iter()
-                    .any(|r| r.id == **id && r.character_type == kind)
+                    .any(|r| &r.id == *id && r.character_type == kind)
             })
             .take(count)
-            .map(|id| id.to_string())
+            .cloned()
             .collect();
         if picked.len() < count {
             return Err(format!(
@@ -132,18 +59,18 @@ pub fn build_preset(
         Ok(picked)
     };
 
-    let demons = take(preset.demons, CharacterType::Demon, template.demons)?;
+    let demons = take(&preset.demons, CharacterType::Demon, template.demons)?;
     // Sans assez d'Étrangers pour lui, le Baron cède sa place au Sbire suivant
-    let minion_ids: Vec<&str> = preset
+    let minion_ids: Vec<String> = preset
         .minions
         .iter()
-        .copied()
         .filter(|id| *id != BARON || baron_fits(roles, template))
+        .cloned()
         .collect();
     let minions = take(&minion_ids, CharacterType::Minion, template.minions)?;
     let (townsfolk_count, outsider_count) = good_counts(template, &minions);
-    let outsiders = take(preset.outsiders, CharacterType::Outsider, outsider_count)?;
-    let townsfolk = take(preset.townsfolk, CharacterType::Townsfolk, townsfolk_count)?;
+    let outsiders = take(&preset.outsiders, CharacterType::Outsider, outsider_count)?;
+    let townsfolk = take(&preset.townsfolk, CharacterType::Townsfolk, townsfolk_count)?;
 
     Ok(demons
         .into_iter()

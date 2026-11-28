@@ -1,4 +1,0 @@
-DROP TABLE IF EXISTS roles;
-DROP TYPE IF EXISTS action_kind;
-DROP TYPE IF EXISTS alignment;
-DROP TYPE IF EXISTS character_type;

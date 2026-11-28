@@ -7,7 +7,7 @@ use crate::modules::game::day::dto::{
     CouncilRequest, DayResponse, EndDayRequest, EndDayResponse, NominateRequest, NominateResponse,
     NominationParams, SlayRequest, SlayResponse, VoteRequest,
 };
-use crate::modules::game::day::service;
+use crate::modules::game::day::{service, slay, votes};
 use crate::modules::game::params::GameIdParams;
 
 /// État du jour : nominations, votes (publics), seuil et joueur sur l'échafaud.
@@ -72,7 +72,7 @@ pub async fn nominate(
     ValidatedJson(payload): ValidatedJson<NominateRequest>,
 ) -> Result<(StatusCode, Json<NominateResponse>), ApiError> {
     let mut conn = state.pool.get().await?;
-    let response = service::nominate(&mut conn, user.id, params.id, payload).await?;
+    let response = votes::nominate(&mut conn, user.id, params.id, payload).await?;
     Ok((StatusCode::CREATED, Json(response)))
 }
 
@@ -97,7 +97,7 @@ pub async fn cancel_nomination(
     ValidatedPath(params): ValidatedPath<NominationParams>,
 ) -> Result<StatusCode, ApiError> {
     let mut conn = state.pool.get().await?;
-    service::cancel_nomination(&mut conn, user.id, params.id, params.nomination_id).await?;
+    votes::cancel_nomination(&mut conn, user.id, params.id, params.nomination_id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -122,7 +122,7 @@ pub async fn open_vote(
     ValidatedPath(params): ValidatedPath<NominationParams>,
 ) -> Result<StatusCode, ApiError> {
     let mut conn = state.pool.get().await?;
-    service::open_vote(&mut conn, user.id, params.id, params.nomination_id).await?;
+    votes::open_vote(&mut conn, user.id, params.id, params.nomination_id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -149,7 +149,7 @@ pub async fn vote(
     ValidatedJson(payload): ValidatedJson<VoteRequest>,
 ) -> Result<StatusCode, ApiError> {
     let mut conn = state.pool.get().await?;
-    service::vote(
+    votes::vote(
         &mut conn,
         user.id,
         params.id,
@@ -181,7 +181,7 @@ pub async fn close_vote(
     ValidatedPath(params): ValidatedPath<NominationParams>,
 ) -> Result<StatusCode, ApiError> {
     let mut conn = state.pool.get().await?;
-    service::close_vote(&mut conn, user.id, params.id, params.nomination_id).await?;
+    votes::close_vote(&mut conn, user.id, params.id, params.nomination_id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -239,6 +239,6 @@ pub async fn slay(
 ) -> Result<Json<SlayResponse>, ApiError> {
     let mut conn = state.pool.get().await?;
     Ok(Json(
-        service::slay(&mut conn, user.id, params.id, payload).await?,
+        slay::slay(&mut conn, user.id, params.id, payload).await?,
     ))
 }

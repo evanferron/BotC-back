@@ -19,7 +19,6 @@ pub struct Vote {
     /// Vote d'un joueur mort qui consomme son vote fantôme.
     pub used_ghost_vote: bool,
     pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
 }
 
 /// Modèle pour les insertions (INSERT INTO).

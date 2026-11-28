@@ -47,6 +47,30 @@ async fn when_role_chooses(world: &mut ApiWorld, actor_role: String, target_role
     );
 }
 
+/// Tente un choix interdit : le joueur se désigne lui-même. Le statut est vérifié par le scénario.
+#[when(expr = "le rôle {string} tente de se désigner lui-même")]
+async fn when_role_chooses_itself(world: &mut ApiWorld, role_id: String) {
+    let actor = world.holder(&role_id).await;
+    let uri = format!("/api/games/{}/night/prompt/respond", world.game_id());
+    let payload = serde_json::json!({ "target_id": world.player_id(&actor) });
+    world
+        .send_as("POST", &uri, Some(&actor), Some(payload))
+        .await;
+}
+
+#[then(regex = r#"^la demande du rôle "(.+)" (permet|interdit) de se désigner soi-même$"#)]
+async fn then_prompt_self_choice(world: &mut ApiWorld, role_id: String, rule: String) {
+    let pseudo = world.holder(&role_id).await;
+    let uri = format!("/api/games/{}/night/prompt", world.game_id());
+    world.send_as("GET", &uri, Some(&pseudo), None).await;
+    assert_eq!(
+        world.body["prompt"]["can_choose_self"],
+        rule == "permet",
+        "body : {}",
+        world.body
+    );
+}
+
 #[then(expr = "le rôle {string} a une demande")]
 async fn then_role_has_prompt(world: &mut ApiWorld, role_id: String) {
     let pseudo = world.holder(&role_id).await;
@@ -68,6 +92,22 @@ async fn then_role_messages(world: &mut ApiWorld, role_id: String, count: usize)
 async fn then_waiting(world: &mut ApiWorld, count: usize) {
     let night = world.night_state().await;
     assert_eq!(night["waiting_count"], count, "nuit : {night}");
+    assert_eq!(night["resolved"], false, "nuit : {night}");
+}
+
+#[when("le conteur ajoute une étape à la nuit")]
+async fn when_add_step(world: &mut ApiWorld) {
+    let uri = format!("/api/games/{}/night/steps", world.game_id());
+    let payload = serde_json::json!({ "action_kind": "Confirm" });
+    world
+        .send_as("POST", &uri, Some("Conteur"), Some(payload))
+        .await;
+    assert_eq!(world.status, 204, "ajout d'étape : {}", world.body);
+}
+
+#[then("la nuit n'est pas résolue")]
+async fn then_not_resolved(world: &mut ApiWorld) {
+    let night = world.night_state().await;
     assert_eq!(night["resolved"], false, "nuit : {night}");
 }
 

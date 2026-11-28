@@ -3,9 +3,10 @@ use uuid::Uuid;
 
 use crate::common::error::{ApiError, ErrorCode};
 use crate::common::password::{hash_password, verify_password};
+use crate::db::game::repository::GameRepository;
 use crate::db::repository::prelude::*;
 use crate::db::user::model::UserChangeset;
-use crate::db::user::repository::UserRepository;
+use crate::db::user::repository::{UserRepository, pseudo_conflict};
 use crate::modules::user::dto::{UpdateUserRequest, UserResponse};
 
 /// Utilisateurs, paginés du plus récent au plus ancien.
@@ -37,11 +38,12 @@ pub async fn update(
         .await?
         .ok_or(ErrorCode::UserNotFound)?;
 
+    // Changer seulement la casse de son propre pseudo reste permis
     if let Some(pseudo) = &payload.pseudo
         && pseudo != &user.pseudo
         && UserRepository::find_by_pseudo(conn, pseudo)
             .await?
-            .is_some()
+            .is_some_and(|other| other.id != user.id)
     {
         return Err(ErrorCode::PseudoAlreadyUsed.into());
     }
@@ -65,15 +67,24 @@ pub async fn update(
     UserRepository::update(conn, id, changeset)
         .await
         .map(UserResponse::from)
+        .map_err(pseudo_conflict)
 }
 
 /// Supprime le compte `id`. Seul l'utilisateur lui-même (`actor_id`) peut le faire.
+///
+/// Refusé tant que le compte est conteur ou joueur d'une partie non terminée
+/// (`ACCOUNT_IN_ACTIVE_GAME`) : la suppression effacerait la partie de tous (conteur) ou la
+/// place, les votes et les étapes de nuit du joueur, en pleine partie.
 pub async fn delete(
     conn: &mut AsyncPgConnection,
     actor_id: Uuid,
     id: Uuid,
 ) -> Result<(), ApiError> {
     ensure_self(actor_id, id, "You can only delete your own account")?;
+
+    if GameRepository::has_unfinished_for_member(conn, id).await? {
+        return Err(ErrorCode::AccountInActiveGame.into());
+    }
 
     match UserRepository::delete(conn, id).await? {
         true => Ok(()),

@@ -20,7 +20,9 @@ Feature: Effets automatiques de la nuit
         And toutes les cartes sont choisies
         Then personne ne porte le statut "RedHerring"
 
-    Scenario: L'Empoisonneur empoisonne dès sa réponse
+    # Une étape ajoutée à la main attend la décision du conteur : son effet n'est appliqué qu'une fois
+    # le choix accepté (une étape du script l'est dès que son tour vient, voir autopilot.feature)
+    Scenario: L'Empoisonneur empoisonne une fois son choix accepté
         Given le conteur choisit la composition "imp", "baron", "monk", "soldier", "mayor"
         And "Conteur" a lancé la partie
         And toutes les cartes sont choisies
@@ -28,6 +30,8 @@ Feature: Effets automatiques de la nuit
         And le conteur ajoute une étape "ChooseOnePlayer" du rôle "poisoner" pour "Alice"
         And le conteur active cette étape
         When "Alice" désigne "Bruno"
+        Then personne ne porte le statut "Poisoned"
+        When le conteur accepte le choix
         Then le grimoire donne les statuts "Poisoned" à "Bruno"
 
     Scenario: Le conteur déplace ou annule le poison
@@ -60,7 +64,8 @@ Feature: Effets automatiques de la nuit
         And "Alice" a le rôle "monk"
         And le conteur ajoute une étape "ChooseOnePlayer" du rôle "monk" pour "Alice"
         And le conteur active cette étape
-        When "Alice" désigne "Bruno"
+        And "Alice" désigne "Bruno"
+        When le conteur accepte le choix
         Then le grimoire donne les statuts "Protected" à "Bruno"
 
     Scenario: L'Ivrogne qui se croit Moine ne protège personne
