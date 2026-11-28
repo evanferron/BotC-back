@@ -15,7 +15,7 @@ use std::process::ExitCode;
 const OUTPUT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/openapi.json");
 
 fn main() -> ExitCode {
-    let json = match app::app::openapi_json() {
+    let json = match botc::app::openapi_json() {
         Ok(json) => json,
         Err(err) => {
             eprintln!("Spécification OpenAPI illisible : {err}");

@@ -38,6 +38,19 @@ impl GameRepository {
             .map_err(ApiError::from)
     }
 
+    /// Code de salle déjà pris (les codes restent uniques, parties terminées comprises).
+    pub async fn room_code_taken(
+        conn: &mut AsyncPgConnection,
+        room_code: &str,
+    ) -> Result<bool, ApiError> {
+        diesel::select(diesel::dsl::exists(
+            dsl::games.filter(dsl::room_code.eq(room_code)),
+        ))
+        .get_result::<bool>(conn)
+        .await
+        .map_err(ApiError::from)
+    }
+
     /// Le compte est-il conteur, ou joueur encore à table, d'une partie pas encore terminée ?
     pub async fn has_unfinished_for_member(
         conn: &mut AsyncPgConnection,

@@ -22,6 +22,15 @@ Feature: Nuit automatique
         And le rôle "empath" a reçu 1 message
         And la nuit est résolue sans mort
 
+    Scenario: Une étape ajoutée après la résolution rouvre la nuit
+        Given le conteur choisit la composition "imp", "poisoner", "washerwoman", "chef", "empath"
+        And "Conteur" a lancé la partie
+        And toutes les cartes sont choisies
+        When le rôle "poisoner" désigne le rôle "chef"
+        Then la nuit est résolue sans mort
+        When le conteur ajoute une étape à la nuit
+        Then la nuit n'est pas résolue
+
     Scenario: Le Diable tue, quel que soit l'ordre des réponses
         Given le conteur choisit la composition "imp", "poisoner", "monk", "soldier", "mayor"
         And "Conteur" a lancé la partie

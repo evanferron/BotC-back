@@ -95,6 +95,22 @@ async fn then_waiting(world: &mut ApiWorld, count: usize) {
     assert_eq!(night["resolved"], false, "nuit : {night}");
 }
 
+#[when("le conteur ajoute une étape à la nuit")]
+async fn when_add_step(world: &mut ApiWorld) {
+    let uri = format!("/api/games/{}/night/steps", world.game_id());
+    let payload = serde_json::json!({ "action_kind": "Confirm" });
+    world
+        .send_as("POST", &uri, Some("Conteur"), Some(payload))
+        .await;
+    assert_eq!(world.status, 204, "ajout d'étape : {}", world.body);
+}
+
+#[then("la nuit n'est pas résolue")]
+async fn then_not_resolved(world: &mut ApiWorld) {
+    let night = world.night_state().await;
+    assert_eq!(night["resolved"], false, "nuit : {night}");
+}
+
 #[then("la nuit est résolue sans mort")]
 async fn then_resolved_no_death(world: &mut ApiWorld) {
     let night = world.night_state().await;

@@ -1,7 +1,7 @@
 //! Génération des étapes d'une nuit à partir de l'ordre de nuit du script.
 //!
-//! Fonctions pures, testables sans base de données. Le moteur ne calcule aucun effet de rôle :
-//! il prépare la liste des réveils, le conteur décide du reste.
+//! Fonctions pures, testables sans base de données : la liste des réveils seulement. Les effets
+//! des rôles sont appliqués ensuite, étape par étape, par la nuit automatique (`autopilot`).
 
 use rand::Rng;
 use rand::seq::IndexedRandom;
@@ -9,6 +9,7 @@ use uuid::Uuid;
 
 use crate::db::game_player::model::GamePlayer;
 use crate::db::role::model::{ActionKind, CharacterType, Role};
+use crate::db::script::model::Script;
 
 /// Étape sans rôle : les Sbires apprennent qui sont leurs alliés et le Démon.
 pub const MINION_INFO: &str = "minion_info";
@@ -22,9 +23,22 @@ pub const TEAM_INFO_MIN_PLAYERS: usize = 7;
 /// Nombre de rôles bluff montrés au Démon.
 pub const DEMON_BLUFF_COUNT: usize = 3;
 
-/// Place des étapes d'équipe dans la première nuit, avant le premier rôle (l'Empoisonneur, 10).
-const MINION_INFO_ORDER: i32 = 5;
-const DEMON_INFO_ORDER: i32 = 8;
+/// Place des informations d'équipe dans la première nuit, définie par le script
+/// (`minion_info_order`, `demon_info_order` dans `data/scripts/`).
+#[derive(Debug, Clone, Copy)]
+pub struct TeamInfoOrder {
+    pub minion: i32,
+    pub demon: i32,
+}
+
+impl From<&Script> for TeamInfoOrder {
+    fn from(script: &Script) -> Self {
+        Self {
+            minion: script.minion_info_order,
+            demon: script.demon_info_order,
+        }
+    }
+}
 
 /// Une étape prévue, avant son insertion en base.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -53,7 +67,12 @@ pub fn find_actor<'a>(players: &'a [GamePlayer], role_id: &str) -> Option<&'a Ga
 /// Tous les rôles du script qui se réveillent cette nuit ont une étape, même absents : le conteur
 /// fait semblant de les réveiller pour ne rien trahir (le joueur est alors `None`).
 /// Un joueur mort garde son étape : le conteur décide de la passer.
-pub fn plan_night(roles: &[Role], players: &[GamePlayer], first_night: bool) -> Vec<PlannedStep> {
+pub fn plan_night(
+    roles: &[Role],
+    players: &[GamePlayer],
+    first_night: bool,
+    team_info: TeamInfoOrder,
+) -> Vec<PlannedStep> {
     let mut ordered: Vec<(i32, PlannedStep)> = roles
         .iter()
         .filter_map(|role| {
@@ -76,8 +95,8 @@ pub fn plan_night(roles: &[Role], players: &[GamePlayer], first_night: bool) -> 
 
     if first_night && players.len() >= TEAM_INFO_MIN_PLAYERS {
         for (order, action_type) in [
-            (MINION_INFO_ORDER, MINION_INFO),
-            (DEMON_INFO_ORDER, DEMON_INFO),
+            (team_info.minion, MINION_INFO),
+            (team_info.demon, DEMON_INFO),
         ] {
             ordered.push((
                 order,
@@ -167,6 +186,11 @@ mod tests {
         }
     }
 
+    const TEAM_INFO: TeamInfoOrder = TeamInfoOrder {
+        minion: 5,
+        demon: 8,
+    };
+
     fn script() -> Vec<Role> {
         vec![
             role("poisoner", CharacterType::Minion, Some(10), Some(10)),
@@ -193,7 +217,7 @@ mod tests {
             player("imp", None),
             player("soldier", None),
         ];
-        let steps = plan_night(&script(), &players, true);
+        let steps = plan_night(&script(), &players, true, TEAM_INFO);
         assert_eq!(types(&steps), ["poisoner", "washerwoman", "empath"]);
         // Rôles absents : étape sans joueur
         assert_eq!(steps[0].actor_id, None);
@@ -203,27 +227,27 @@ mod tests {
     #[test]
     fn test_other_nights_use_other_order() {
         let players = vec![player("imp", None), player("monk", None)];
-        let steps = plan_night(&script(), &players, false);
+        let steps = plan_night(&script(), &players, false, TEAM_INFO);
         assert_eq!(types(&steps), ["poisoner", "monk", "imp", "empath"]);
     }
 
     #[test]
     fn test_team_info_only_from_seven_players_on_first_night() {
         let six: Vec<GamePlayer> = (0..6).map(|_| player("soldier", None)).collect();
-        assert!(!types(&plan_night(&script(), &six, true)).contains(&MINION_INFO));
+        assert!(!types(&plan_night(&script(), &six, true, TEAM_INFO)).contains(&MINION_INFO));
 
         let seven: Vec<GamePlayer> = (0..7).map(|_| player("soldier", None)).collect();
-        let steps = plan_night(&script(), &seven, true);
+        let steps = plan_night(&script(), &seven, true, TEAM_INFO);
         let first = types(&steps);
         assert_eq!(first[..3], [MINION_INFO, DEMON_INFO, "poisoner"]);
-        assert!(!types(&plan_night(&script(), &seven, false)).contains(&MINION_INFO));
+        assert!(!types(&plan_night(&script(), &seven, false, TEAM_INFO)).contains(&MINION_INFO));
     }
 
     #[test]
     fn test_drunk_wakes_as_the_role_they_believe_in() {
         let drunk = player("drunk", Some("monk"));
         let players = vec![drunk.clone(), player("imp", None)];
-        let steps = plan_night(&script(), &players, false);
+        let steps = plan_night(&script(), &players, false, TEAM_INFO);
         let monk = steps.iter().find(|s| s.action_type == "monk").unwrap();
         assert_eq!(monk.actor_id, Some(drunk.id));
     }

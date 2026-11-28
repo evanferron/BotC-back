@@ -8,10 +8,7 @@ use uuid::Uuid;
 
 use crate::db::role::model::CharacterType;
 
-/// Identifiant du rôle Vierge dans le catalogue (`data/scripts/`).
-pub const VIRGIN_ROLE_ID: &str = "virgin";
-/// Identifiant du rôle Maire dans le catalogue (`data/scripts/`).
-pub const MAYOR_ROLE_ID: &str = "mayor";
+use crate::modules::game::roles::VIRGIN;
 
 /// Voix « pour » nécessaires pour monter sur l'échafaud : la moitié des vivants, arrondie au-dessus.
 pub fn vote_threshold(alive_count: usize) -> i32 {
@@ -52,7 +49,7 @@ pub struct VirginCheck<'a> {
 pub fn virgin_triggers(check: &VirginCheck) -> bool {
     !check.suppressed
         && check.nominee_alive
-        && check.nominee_role_id == Some(VIRGIN_ROLE_ID)
+        && check.nominee_role_id == Some(VIRGIN)
         && !check.nominee_already_nominated
         && check.nominator_type == Some(CharacterType::Townsfolk)
 }
@@ -131,7 +128,7 @@ mod tests {
 
     fn virgin<'a>() -> VirginCheck<'a> {
         VirginCheck {
-            nominee_role_id: Some(VIRGIN_ROLE_ID),
+            nominee_role_id: Some(VIRGIN),
             nominee_alive: true,
             nominee_already_nominated: false,
             nominator_type: Some(CharacterType::Townsfolk),

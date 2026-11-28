@@ -25,8 +25,8 @@ async fn start() -> (Router, SocketAddr) {
     start_with(common::test_state().await).await
 }
 
-async fn start_with(state: app::common::state::AppState) -> (Router, SocketAddr) {
-    let app = app::app::build_app(state);
+async fn start_with(state: botc::common::state::AppState) -> (Router, SocketAddr) {
+    let app = botc::app::build_app(state);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let served = app.clone();
@@ -221,7 +221,7 @@ async fn the_request_timeout_does_not_cut_an_open_connection() {
     config.http.request_timeout = Duration::from_millis(300);
     short.config = std::sync::Arc::new(config);
     let (_, addr) = start_with(short).await;
-    let app = app::app::build_app(state);
+    let app = botc::app::build_app(state);
 
     let storyteller = account(&app, "conteur").await;
     let (game_id, room_code) = game(&app, &storyteller).await;

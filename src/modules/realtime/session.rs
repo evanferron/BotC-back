@@ -14,7 +14,7 @@ use crate::common::jwt::verify_token;
 use crate::common::state::AppState;
 use crate::db::game::repository::GameRepository;
 use crate::db::repository::prelude::*;
-use crate::modules::game::service::{Membership, find_membership, game_not_found};
+use crate::modules::game::access::{Membership, find_membership, game_not_found};
 use crate::modules::realtime::dto::{ClientMessage, ServerMessage};
 use crate::modules::realtime::hub::{Member, Signal};
 

@@ -142,10 +142,12 @@ impl NominationResponse {
 pub struct DayResponse {
     pub round: i32,
     pub status: GameStatus,
+    /// Vivants encore à table : base du seuil (un joueur parti ne vote plus).
     pub alive_count: i32,
-    /// Voix pour nécessaires pour monter sur l'échafaud.
+    /// Voix pour nécessaires pour monter sur l'échafaud : la moitié de `alive_count`, arrondie
+    /// au-dessus.
     pub threshold: i32,
-    /// Joueurs qui peuvent encore voter : vivants, et morts avec leur vote fantôme.
+    /// Joueurs qui peuvent encore voter, encore à table : vivants, et morts avec leur vote fantôme.
     pub eligible_voter_ids: Vec<Uuid>,
     /// Nominations du jour, dans l'ordre (les annulées sont exclues).
     pub nominations: Vec<NominationResponse>,

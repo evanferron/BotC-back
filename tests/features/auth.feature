@@ -47,10 +47,30 @@ Feature: Auth
         And la réponse contient:
             | code | PSEUDO_ALREADY_USED |
 
+    Scenario: Le pseudo est unique sans tenir compte de la casse
+        When je m'enregistre avec:
+            | pseudo   | Casse_Player |
+            | password | securepass   |
+        And je m'enregistre à nouveau avec:
+            | pseudo   | casse_player |
+            | password | securepass   |
+        Then le statut de la réponse est 409
+        And la réponse contient:
+            | code | PSEUDO_ALREADY_USED |
+
 
     # ============================================================================
     # POST /api/auth/login
     # ============================================================================
+
+    Scenario: Se connecter sans respecter la casse du pseudo
+        Given je suis enregistré avec:
+            | pseudo   | Casse_Login |
+            | password | securepass  |
+        When je me connecte avec:
+            | pseudo   | casse_login |
+            | password | securepass  |
+        Then le statut de la réponse est 200
 
     Scenario: Se connecter avec succès
         Given je suis enregistré avec:

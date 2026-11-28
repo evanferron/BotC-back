@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "app",
+    "title": "botc",
     "description": "API de la PWA compagnon de Blood on the Clocktower — Axum + Diesel + PostgreSQL",
     "license": {
       "name": ""
@@ -3161,55 +3161,6 @@
         ]
       }
     },
-    "/api/games/{id}/roles": {
-      "get": {
-        "tags": [
-          "night"
-        ],
-        "summary": "Rôles du script de la partie.",
-        "operationId": "get_script_roles",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "UUID du game",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/RoleSummary"
-                  }
-                }
-              }
-            }
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer_auth": []
-          }
-        ]
-      }
-    },
     "/api/games/{id}/seats": {
       "put": {
         "tags": [
@@ -4266,7 +4217,8 @@
         "properties": {
           "alive_count": {
             "type": "integer",
-            "format": "int32"
+            "format": "int32",
+            "description": "Vivants encore à table : base du seuil (un joueur parti ne vote plus)."
           },
           "eligible_voter_ids": {
             "type": "array",
@@ -4274,7 +4226,7 @@
               "type": "string",
               "format": "uuid"
             },
-            "description": "Joueurs qui peuvent encore voter : vivants, et morts avec leur vote fantôme."
+            "description": "Joueurs qui peuvent encore voter, encore à table : vivants, et morts avec leur vote fantôme."
           },
           "nominations": {
             "type": "array",
@@ -4301,7 +4253,7 @@
           "threshold": {
             "type": "integer",
             "format": "int32",
-            "description": "Voix pour nécessaires pour monter sur l'échafaud."
+            "description": "Voix pour nécessaires pour monter sur l'échafaud : la moitié de `alive_count`, arrondie\nau-dessus."
           }
         }
       },
@@ -4510,6 +4462,7 @@
           "PLAYER_NOT_FOUND",
           "GAME_ALREADY_STARTED",
           "GAME_FULL",
+          "REMOVED_FROM_GAME",
           "TABLE_INCOMPLETE",
           "WRONG_PHASE",
           "NOT_YOUR_TURN",

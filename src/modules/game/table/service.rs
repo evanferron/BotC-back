@@ -4,13 +4,15 @@ use chrono::Utc;
 use diesel_async::{AsyncConnection, AsyncPgConnection};
 use uuid::Uuid;
 
-use crate::common::error::{ApiError, ErrorCode};
+use crate::common::error::ApiError;
 use crate::db::game::model::{Game, GameChangeset, GameStatus};
 use crate::db::game::repository::GameRepository;
 use crate::db::game_player::model::{GamePlayer, GamePlayerChangeset};
 use crate::db::game_player::repository::GamePlayerRepository;
 use crate::db::repository::prelude::*;
-use crate::modules::game::service::{game_not_found, log_public_event, require_storyteller};
+use crate::modules::game::access::wrong_phase;
+use crate::modules::game::access::{active_player, lock_as_storyteller_during_pause};
+use crate::modules::game::journal::log::log_public_event;
 use crate::modules::realtime::notify;
 
 /// Raison affichée quand le conteur ferme la table.
@@ -45,11 +47,9 @@ async fn set_paused(
     paused: bool,
 ) -> Result<(), ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
-        let game = lock_game(conn, id).await?;
-        require_storyteller(conn, &game, user_id, "pause the game").await?;
+        let game = lock_as_storyteller_during_pause(conn, id, user_id, "pause the game").await?;
         if matches!(game.status, GameStatus::Lobby | GameStatus::Ended) {
-            return Err(ApiError::new(ErrorCode::WrongPhase)
-                .with_detail("Only a game in progress can be paused"));
+            return Err(wrong_phase("Only a game in progress can be paused"));
         }
         if game.paused_at.is_some() == paused {
             return Ok(());
@@ -78,8 +78,9 @@ pub async fn transfer_storyteller(
     player_id: Uuid,
 ) -> Result<(), ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
-        let game = lock_game(conn, id).await?;
-        require_storyteller(conn, &game, user_id, "hand over the storyteller role").await?;
+        let game =
+            lock_as_storyteller_during_pause(conn, id, user_id, "hand over the storyteller role")
+                .await?;
         let player = active_player(conn, &game, player_id).await?;
         remove_from_table(conn, &game, &player, user_id, "player_left_table").await?;
         let changeset = GameChangeset {
@@ -105,12 +106,9 @@ pub async fn transfer_storyteller(
 /// Le conteur ferme la table : la partie se termine pour tous, sans vainqueur.
 pub async fn close(conn: &mut AsyncPgConnection, user_id: Uuid, id: Uuid) -> Result<(), ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
-        let game = lock_game(conn, id).await?;
-        require_storyteller(conn, &game, user_id, "close the table").await?;
+        let game = lock_as_storyteller_during_pause(conn, id, user_id, "close the table").await?;
         if game.status == GameStatus::Ended {
-            return Err(
-                ApiError::new(ErrorCode::WrongPhase).with_detail("The game is already over")
-            );
+            return Err(wrong_phase("The game is already over"));
         }
         let changeset = GameChangeset {
             status: Some(GameStatus::Ended),
@@ -146,11 +144,10 @@ pub(crate) async fn remove_from_table(
             GamePlayerRepository::update(conn, player.id, changeset).await?;
         }
         GameStatus::Distribution => {
-            return Err(ApiError::new(ErrorCode::WrongPhase)
-                .with_detail("Wait until every card has been picked"));
+            return Err(wrong_phase("Wait until every card has been picked"));
         }
         _ => {
-            return Err(ApiError::new(ErrorCode::WrongPhase).with_detail("The game is over"));
+            return Err(wrong_phase("The game is over"));
         }
     }
     // Ses écrans ouverts se ferment : il n'est plus membre de la partie
@@ -163,22 +160,4 @@ pub(crate) async fn remove_from_table(
         serde_json::json!({ "player_id": player.id }),
     )
     .await
-}
-
-/// Joueur de la partie encore à table.
-async fn active_player(
-    conn: &mut AsyncPgConnection,
-    game: &Game,
-    player_id: Uuid,
-) -> Result<GamePlayer, ApiError> {
-    GamePlayerRepository::find_by_id(conn, player_id)
-        .await?
-        .filter(|p| p.game_id == game.id && p.left_at.is_none())
-        .ok_or_else(|| ApiError::new(ErrorCode::PlayerNotFound))
-}
-
-async fn lock_game(conn: &mut AsyncPgConnection, id: Uuid) -> Result<Game, ApiError> {
-    GameRepository::find_by_id_for_update(conn, id)
-        .await?
-        .ok_or_else(game_not_found)
 }

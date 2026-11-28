@@ -82,3 +82,18 @@ pub enum GameStatus {
     /// Partie terminée.
     Ended,
 }
+
+impl GameStatus {
+    /// Nuit, première comprise.
+    pub fn is_night(self) -> bool {
+        matches!(self, GameStatus::FirstNight | GameStatus::Night)
+    }
+
+    /// Jour, conseil et vote compris.
+    pub fn is_day(self) -> bool {
+        matches!(
+            self,
+            GameStatus::Day | GameStatus::Council | GameStatus::Voting
+        )
+    }
+}

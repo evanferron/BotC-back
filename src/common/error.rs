@@ -129,6 +129,8 @@ error_codes! {
     PlayerNotFound       => (NOT_FOUND, "Player not found in this game"),
     GameAlreadyStarted   => (CONFLICT, "The game has already started"),
     GameFull             => (CONFLICT, "The game is full"),
+    /// Le conteur a exclu ce compte pendant le lobby : il ne peut plus rejoindre la partie.
+    RemovedFromGame      => (FORBIDDEN, "The storyteller removed you from this game"),
     TableIncomplete      => (CONFLICT, "The table is not complete"),
     /// Action impossible dans la phase actuelle de la partie (ex. choisir une carte hors distribution).
     WrongPhase           => (CONFLICT, "This action is not possible in the current phase"),

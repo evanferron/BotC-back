@@ -8,10 +8,9 @@ use rand::seq::{IndexedRandom, SliceRandom};
 use crate::db::composition_template::model::CompositionTemplate;
 use crate::db::role::model::{CharacterType, Role};
 
-/// Rôle qui ajoute deux Étrangers à la place de deux Habitants.
-pub(super) const BARON: &str = "baron";
-/// Rôle qui se croit Habitant : il voit un Habitant qui n'est pas en jeu.
-pub(super) const DRUNK: &str = "drunk";
+// Baron : ajoute deux Étrangers à la place de deux Habitants.
+// Ivrogne : se croit Habitant, il voit un Habitant qui n'est pas en jeu.
+use crate::modules::game::roles::{BARON, DRUNK};
 
 /// Une carte tirée : rôle réel et, s'il diffère, rôle vu par le joueur.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -9,7 +9,7 @@ use crate::modules::game::dto::{
     PickCardRequest, PickCardResponse, PlayerResponse,
 };
 use crate::modules::game::params::{GameCardParams, GameIdParams, GamePlayerParams};
-use crate::modules::game::service;
+use crate::modules::game::{dev, distribution, lobby};
 
 /// Parties dont le compte est membre (conteur ou joueur), les plus récentes d'abord.
 #[utoipa::path(
@@ -29,7 +29,7 @@ pub async fn get_all(
 ) -> Result<Json<PaginatedResponse<GameResponse>>, ApiError> {
     let mut conn = state.pool.get().await?;
     Ok(Json(
-        service::get_all_by_user(&mut conn, user.id, PaginationParams::from(query)).await?,
+        lobby::get_all_by_user(&mut conn, user.id, PaginationParams::from(query)).await?,
     ))
 }
 
@@ -51,7 +51,7 @@ pub async fn get_by_id(
     ValidatedPath(params): ValidatedPath<GameIdParams>,
 ) -> Result<Json<GameResponse>, ApiError> {
     let mut conn = state.pool.get().await?;
-    let mut game = service::get_by_id(&mut conn, user.id, params.id).await?;
+    let mut game = lobby::get_by_id(&mut conn, user.id, params.id).await?;
     game.storyteller_online = state.realtime.is_online(game.id, game.storyteller_id);
     Ok(Json(game))
 }
@@ -73,7 +73,7 @@ pub async fn create(
     ValidatedJson(payload): ValidatedJson<CreateGameRequest>,
 ) -> Result<(StatusCode, Json<GameResponse>), ApiError> {
     let mut conn = state.pool.get().await?;
-    let item = service::create(&mut conn, user.id, payload).await?;
+    let item = lobby::create(&mut conn, user.id, payload).await?;
     Ok((StatusCode::CREATED, Json(item)))
 }
 
@@ -95,7 +95,7 @@ pub async fn delete(
     ValidatedPath(params): ValidatedPath<GameIdParams>,
 ) -> Result<StatusCode, ApiError> {
     let mut conn = state.pool.get().await?;
-    service::delete(&mut conn, user.id, params.id).await?;
+    lobby::delete(&mut conn, user.id, params.id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -123,7 +123,7 @@ pub async fn join(
     ValidatedJson(payload): ValidatedJson<JoinGameRequest>,
 ) -> Result<Json<JoinGameResponse>, ApiError> {
     let mut conn = state.pool.get().await?;
-    let joined = service::join(&mut conn, user.id, payload).await?;
+    let joined = lobby::join(&mut conn, user.id, payload).await?;
     // Pas d'id de partie dans le chemin : la couche de publication ne la voit pas
     state.realtime.publish(joined.game.id);
     Ok(Json(joined))
@@ -147,7 +147,7 @@ pub async fn get_players(
     ValidatedPath(params): ValidatedPath<GameIdParams>,
 ) -> Result<Json<Vec<PlayerResponse>>, ApiError> {
     let mut conn = state.pool.get().await?;
-    let mut players = service::get_players(&mut conn, user.id, params.id).await?;
+    let mut players = lobby::get_players(&mut conn, user.id, params.id).await?;
     for player in &mut players {
         player.is_online = state.realtime.is_online(params.id, player.user_id);
     }
@@ -174,7 +174,7 @@ pub async fn leave(
     ValidatedPath(params): ValidatedPath<GameIdParams>,
 ) -> Result<StatusCode, ApiError> {
     let mut conn = state.pool.get().await?;
-    service::leave(&mut conn, user.id, params.id).await?;
+    lobby::leave(&mut conn, user.id, params.id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -201,7 +201,7 @@ pub async fn kick_player(
     ValidatedPath(params): ValidatedPath<GamePlayerParams>,
 ) -> Result<StatusCode, ApiError> {
     let mut conn = state.pool.get().await?;
-    service::kick_player(&mut conn, user.id, params.id, params.player_id).await?;
+    lobby::kick_player(&mut conn, user.id, params.id, params.player_id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -229,7 +229,9 @@ pub async fn start(
     ValidatedPath(params): ValidatedPath<GameIdParams>,
 ) -> Result<Json<GameResponse>, ApiError> {
     let mut conn = state.pool.get().await?;
-    Ok(Json(service::start(&mut conn, user.id, params.id).await?))
+    Ok(Json(
+        distribution::start(&mut conn, user.id, params.id).await?,
+    ))
 }
 
 /// Cartes de la distribution : positions et disponibilité, rôles inclus pour le conteur seulement.
@@ -250,7 +252,7 @@ pub async fn get_cards(
 ) -> Result<Json<DistributionResponse>, ApiError> {
     let mut conn = state.pool.get().await?;
     Ok(Json(
-        service::get_cards(&mut conn, user.id, params.id).await?,
+        distribution::get_cards(&mut conn, user.id, params.id).await?,
     ))
 }
 
@@ -282,7 +284,7 @@ pub async fn pick_card(
 ) -> Result<Json<PickCardResponse>, ApiError> {
     let mut conn = state.pool.get().await?;
     Ok(Json(
-        service::pick_card(&mut conn, user.id, params.id, params.position, payload).await?,
+        distribution::pick_card(&mut conn, user.id, params.id, params.position, payload).await?,
     ))
 }
 
@@ -309,7 +311,5 @@ pub async fn dev_fill(
         return Err(ErrorCode::RouteNotFound.into());
     }
     let mut conn = state.pool.get().await?;
-    Ok(Json(
-        service::dev_fill(&mut conn, user.id, params.id).await?,
-    ))
+    Ok(Json(dev::dev_fill(&mut conn, user.id, params.id).await?))
 }

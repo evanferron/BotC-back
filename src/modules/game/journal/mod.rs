@@ -8,6 +8,7 @@ use crate::common::state::AppState;
 pub mod dto;
 pub mod format;
 pub mod handler;
+pub mod log;
 pub mod service;
 
 /// Routes du journal (conteur uniquement).

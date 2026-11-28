@@ -5,7 +5,7 @@ fn committed_openapi_spec_is_up_to_date() {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/openapi.json");
     let committed = std::fs::read_to_string(path)
         .expect("openapi.json introuvable : lancer `cargo run --bin openapi`");
-    let current = app::app::openapi_json().expect("spécification OpenAPI illisible");
+    let current = botc::app::openapi_json().expect("spécification OpenAPI illisible");
 
     assert!(
         committed == current,

@@ -166,6 +166,17 @@ async fn when_vote_no(world: &mut ApiWorld, pseudo: String) {
     world.vote(&pseudo, false).await;
 }
 
+/// Rôle de façade (l'Espion, le Reclus…), posé directement en base pour la mise en place.
+#[given(expr = "{string} passe pour le rôle {string}")]
+async fn given_registered_as(world: &mut ApiWorld, pseudo: String, role_id: String) {
+    let player_id = world.player_id(&pseudo);
+    world
+        .sql(format!(
+            "UPDATE game_players SET registered_role_id = '{role_id}' WHERE id = '{player_id}'"
+        ))
+        .await;
+}
+
 /// `"Alice", "Bruno" votent pour`
 #[given(regex = r"^(.+) votent pour$")]
 async fn given_votes_yes(world: &mut ApiWorld, pseudos: String) {
@@ -220,6 +231,12 @@ async fn then_on_the_block(world: &mut ApiWorld, pseudo: String) {
     let expected = world.player_id(&pseudo);
     let day = world.day().await;
     assert_eq!(day["on_the_block"], expected.as_str(), "jour : {day}");
+}
+
+#[then(expr = "le seuil d'exécution est de {int} voix")]
+async fn then_threshold(world: &mut ApiWorld, threshold: i64) {
+    let day = world.day().await;
+    assert_eq!(day["threshold"], threshold, "jour : {day}");
 }
 
 #[then("personne n'est sur l'échafaud")]

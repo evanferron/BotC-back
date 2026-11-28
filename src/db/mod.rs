@@ -12,6 +12,7 @@ pub mod demon_bluff;
 pub mod game;
 pub mod game_card;
 pub mod game_event;
+pub mod game_kick;
 pub mod game_player;
 pub mod night_action;
 pub mod nomination;

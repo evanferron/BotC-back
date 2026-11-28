@@ -39,6 +39,11 @@ Feature: Table en cours de partie
         And la réponse contient:
             | code | GAME_PAUSED |
 
+    Scenario: Le conteur peut encore écrire à un joueur pendant la pause
+        Given le conteur met la partie en pause
+        When le conteur envoie le message "On reprend dans 5 minutes" à "Alice"
+        Then le statut de la réponse est 201
+
     Scenario: La partie reprend
         Given le conteur met la partie en pause
         When le conteur reprend la partie
@@ -69,6 +74,15 @@ Feature: Table en cours de partie
         And "Conteur" voit que "Alice" a quitté la table
         When "Alice" consulte la partie
         Then le statut de la réponse est 404
+
+    Scenario: Le conteur annule l'exclusion d'un joueur
+        Given "Conteur" exclut "Alice"
+        Then le journal propose d'annuler "Exclusion d'un joueur"
+        When le conteur annule la dernière action
+        Then le statut de la réponse est 200
+        And "Conteur" voit que "Alice" est à table
+        When "Alice" consulte la partie
+        Then le statut de la réponse est 200
 
     Scenario: Un joueur quitte la table en cours de partie
         When "Alice" quitte la partie

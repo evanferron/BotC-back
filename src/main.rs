@@ -1,5 +1,5 @@
-use app::app::server;
-use app::config::Config;
+use botc::app::server;
+use botc::config::Config;
 use dotenvy::dotenv;
 
 #[tokio::main]

@@ -43,7 +43,28 @@ pub struct ScriptData {
     pub id: String,
     pub name: String,
     pub description: Option<String>,
+    /// Place des informations des Sbires dans la première nuit (échelle de `first_night_order`).
+    pub minion_info_order: i32,
+    /// Place des informations du Démon dans la première nuit.
+    pub demon_info_order: i32,
+    /// Compositions conseillées, de la plus simple à la plus retorse.
+    #[serde(default)]
+    pub presets: Vec<PresetData>,
     pub roles: Vec<RoleData>,
+}
+
+/// Composition conseillée : rôles de chaque type, du plus au moins souhaité. Pour un nombre de
+/// joueurs donné, on prend les premiers de chaque type selon la répartition conseillée.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PresetData {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub townsfolk: Vec<String>,
+    pub outsiders: Vec<String>,
+    pub minions: Vec<String>,
+    pub demons: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -135,6 +156,11 @@ fn validate_script(script: &ScriptData) -> Result<(), SeedError> {
         bail!("le script {} n'a aucun rôle", script.id);
     }
 
+    validate_presets(script)?;
+    if script.minion_info_order == script.demon_info_order {
+        bail!("informations des Sbires et du Démon à la même place de la première nuit");
+    }
+
     let mut ids = HashSet::new();
     let mut first_orders = HashSet::new();
     let mut other_orders = HashSet::new();
@@ -173,7 +199,9 @@ fn validate_script(script: &ScriptData) -> Result<(), SeedError> {
         )?;
 
         if let Some(order) = role.first_night_order
-            && !first_orders.insert(order)
+            && (!first_orders.insert(order)
+                || order == script.minion_info_order
+                || order == script.demon_info_order)
         {
             bail!("ordre de première nuit {order} partagé (rôle {})", role.id);
         }
@@ -184,6 +212,36 @@ fn validate_script(script: &ScriptData) -> Result<(), SeedError> {
                 "ordre des nuits suivantes {order} partagé (rôle {})",
                 role.id
             );
+        }
+    }
+    Ok(())
+}
+
+/// Chaque rôle d'une composition conseillée existe dans le script, avec le bon type.
+fn validate_presets(script: &ScriptData) -> Result<(), SeedError> {
+    let mut ids = HashSet::new();
+    for preset in &script.presets {
+        if !ids.insert(preset.id.as_str()) {
+            bail!("composition conseillée en double : {}", preset.id);
+        }
+        for (role_ids, kind) in [
+            (&preset.townsfolk, CharacterType::Townsfolk),
+            (&preset.outsiders, CharacterType::Outsider),
+            (&preset.minions, CharacterType::Minion),
+            (&preset.demons, CharacterType::Demon),
+        ] {
+            for role_id in role_ids {
+                if !script
+                    .roles
+                    .iter()
+                    .any(|r| &r.id == role_id && r.character_type == kind)
+                {
+                    bail!(
+                        "composition {} : {role_id} n'est pas un rôle {kind:?} du script",
+                        preset.id
+                    );
+                }
+            }
         }
     }
     Ok(())
@@ -245,12 +303,16 @@ async fn seed_script(
             id: script.id.clone(),
             name: script.name.clone(),
             description: script.description.clone(),
+            minion_info_order: script.minion_info_order,
+            demon_info_order: script.demon_info_order,
         })
         .on_conflict(scripts::id)
         .do_update()
         .set((
             scripts::name.eq(excluded(scripts::name)),
             scripts::description.eq(excluded(scripts::description)),
+            scripts::minion_info_order.eq(excluded(scripts::minion_info_order)),
+            scripts::demon_info_order.eq(excluded(scripts::demon_info_order)),
         ))
         .execute(conn)
         .await
@@ -325,8 +387,8 @@ pub fn dev_user_pseudos() -> Vec<String> {
 /// Crée les comptes de test qui n'existent pas encore (les autres sont laissés tels quels).
 /// Retourne le nombre de comptes créés.
 pub async fn seed_dev_users(conn: &mut AsyncPgConnection) -> Result<usize, SeedError> {
-    use crate::db::schema::users;
     use crate::db::user::model::NewUser;
+    use crate::db::user::repository::UserRepository;
 
     // Un seul hachage pour tous les comptes (coût bcrypt réduit en debug, cf. common::password)
     let hash = hash_password(DEV_USERS_PASSWORD)
@@ -341,11 +403,7 @@ pub async fn seed_dev_users(conn: &mut AsyncPgConnection) -> Result<usize, SeedE
         })
         .collect();
 
-    diesel::insert_into(users::table)
-        .values(&new_users)
-        .on_conflict(users::pseudo)
-        .do_nothing()
-        .execute(conn)
+    UserRepository::create_missing(conn, &new_users)
         .await
         .map_err(|err| format!("création des comptes de test : {err}").into())
 }

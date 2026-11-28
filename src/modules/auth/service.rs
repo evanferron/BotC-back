@@ -7,7 +7,7 @@ use crate::common::password::{hash_password, verify_password};
 use crate::config::Config;
 use crate::db::repository::prelude::*;
 use crate::db::user::model::NewUser;
-use crate::db::user::repository::UserRepository;
+use crate::db::user::repository::{UserRepository, pseudo_conflict};
 use crate::modules::auth::dto::{LoginRequest, RegisterRequest, RegisterResponse, TokenResponse};
 
 // ---------------------------------------------------------------------------
@@ -31,7 +31,10 @@ pub async fn register(
         pseudo: payload.pseudo,
         password: hashed_password,
     };
-    let user = UserRepository::create(conn, new_user).await?;
+    // Deux inscriptions simultanées au même pseudo : l'index unique tranche
+    let user = UserRepository::create(conn, new_user)
+        .await
+        .map_err(pseudo_conflict)?;
     Ok(RegisterResponse::from(user))
 }
 

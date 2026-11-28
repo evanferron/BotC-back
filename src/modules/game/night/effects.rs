@@ -18,14 +18,12 @@ use crate::db::game_player::repository::GamePlayerRepository;
 use crate::db::night_action::model::NightAction;
 use crate::db::repository::prelude::*;
 use crate::db::role::model::Alignment;
-use crate::modules::game::service::log_event;
+use crate::modules::game::journal::log::log_event;
 use crate::modules::game::tokens::{
     TokenKind, is_impaired, place_exclusive, set_tokens, tokens_of,
 };
 
-const POISONER: &str = "poisoner";
-const MONK: &str = "monk";
-const FORTUNE_TELLER: &str = "fortune_teller";
+use crate::modules::game::roles::{FORTUNE_TELLER, MONK, POISONER};
 
 /// Statut que pose le choix d'une étape, selon son rôle.
 fn token_for_role(role_id: &str) -> Option<TokenKind> {

@@ -6,16 +6,20 @@ use utoipa_axum::routes;
 
 use crate::common::state::AppState;
 
+pub mod access;
 pub mod composition;
 pub mod day;
+pub mod dev;
+pub mod distribution;
 pub mod dto;
 pub mod end;
 pub mod grimoire;
 pub mod handler;
 pub mod journal;
+pub mod lobby;
 pub mod night;
 pub mod params;
-pub mod service;
+pub mod roles;
 pub mod table;
 pub mod tokens;
 pub mod undo;

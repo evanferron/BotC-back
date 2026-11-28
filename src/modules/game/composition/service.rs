@@ -7,13 +7,15 @@ use crate::common::error::{ApiError, ErrorCode};
 use crate::db::composition_template::model::CompositionTemplate;
 use crate::db::composition_template::repository::CompositionTemplateRepository;
 use crate::db::game::model::{Game, GameStatus};
-use crate::db::game::repository::GameRepository;
 use crate::db::game_card::model::NewGameCard;
 use crate::db::game_card::repository::GameCardRepository;
 use crate::db::game_event::model::EventAudience;
 use crate::db::repository::prelude::*;
 use crate::db::role::model::Role;
 use crate::db::role::repository::RoleRepository;
+use crate::modules::game::access::load_as_storyteller;
+use crate::modules::game::access::lock_as_storyteller;
+use crate::modules::game::access::wrong_phase;
 use crate::modules::game::composition::draw::{DrawnCard, draw_composition};
 use crate::modules::game::composition::dto::{
     CompositionCard, CompositionResponse, CompositionSuggestion, DrawnCompositionResponse,
@@ -21,7 +23,7 @@ use crate::modules::game::composition::dto::{
 };
 use crate::modules::game::composition::presets::{build_preset, presets_for};
 use crate::modules::game::composition::rules::{ChosenCard, validate_composition};
-use crate::modules::game::service::{game_not_found, log_event, require_storyteller};
+use crate::modules::game::journal::log::log_event;
 
 async fn to_response(
     conn: &mut AsyncPgConnection,
@@ -51,10 +53,7 @@ pub async fn get_composition(
     user_id: Uuid,
     id: Uuid,
 ) -> Result<CompositionResponse, ApiError> {
-    let game = GameRepository::find_by_id(conn, id)
-        .await?
-        .ok_or_else(game_not_found)?;
-    require_storyteller(conn, &game, user_id, "read the composition").await?;
+    let game = load_as_storyteller(conn, id, user_id, "read the composition").await?;
     to_response(conn, &game).await
 }
 
@@ -66,13 +65,11 @@ pub async fn set_composition(
     payload: SetCompositionRequest,
 ) -> Result<CompositionResponse, ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
-        let game = GameRepository::find_by_id_for_update(conn, id)
-            .await?
-            .ok_or_else(game_not_found)?;
-        require_storyteller(conn, &game, user_id, "choose the composition").await?;
+        let game = lock_as_storyteller(conn, id, user_id, "choose the composition").await?;
         if game.status != GameStatus::Lobby {
-            return Err(ApiError::new(ErrorCode::WrongPhase)
-                .with_detail("The composition can only be changed before the game starts"));
+            return Err(wrong_phase(
+                "The composition can only be changed before the game starts",
+            ));
         }
 
         let chosen: Vec<ChosenCard> = payload
@@ -150,10 +147,7 @@ async fn load_for_proposal(
     user_id: Uuid,
     id: Uuid,
 ) -> Result<(Game, Vec<Role>, CompositionTemplate), ApiError> {
-    let game = GameRepository::find_by_id(conn, id)
-        .await?
-        .ok_or_else(game_not_found)?;
-    require_storyteller(conn, &game, user_id, "prepare a composition").await?;
+    let game = load_as_storyteller(conn, id, user_id, "prepare a composition").await?;
     let template = CompositionTemplateRepository::find_by_id(conn, game.player_count)
         .await?
         .ok_or_else(|| {
@@ -180,9 +174,9 @@ pub async fn get_suggestions(
             build_preset(&roles, &template, preset)
                 .ok()
                 .map(|cards| CompositionSuggestion {
-                    id: preset.id.to_string(),
-                    name: preset.name.to_string(),
-                    description: preset.description.to_string(),
+                    id: preset.id.clone(),
+                    name: preset.name.clone(),
+                    description: preset.description.clone(),
                     cards: cards.into_iter().map(Into::into).collect(),
                 })
         })

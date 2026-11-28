@@ -27,6 +27,12 @@ Feature: Fin de partie
         And le camp "Good" a gagné
         And la raison de la fin est "Le Démon a été exécuté."
 
+    Scenario: Changer seulement le camp garde la raison annoncée
+        Given le conteur termine la partie : victoire "Good", "Le Démon a été exécuté."
+        When le conteur termine la partie : victoire "Evil"
+        Then le camp "Evil" a gagné
+        And la raison de la fin est "Le Démon a été exécuté."
+
     Scenario: Un joueur ne termine pas la partie
         When "Alice" termine la partie : victoire "Evil"
         Then le statut de la réponse est 403
@@ -118,6 +124,13 @@ Feature: Fin de partie
         And le conteur clôt le vote
         When le conteur termine le jour
         Then la partie est en "Night"
+        And le grimoire donne le rôle "imp" à "David"
+
+    Scenario: La Femme écarlate remplace le Démon mort à l'aube
+        Given "David" a le rôle "scarlet_woman"
+        And le conteur termine le jour
+        When le conteur termine la nuit avec la mort de "Emilie"
+        Then la partie est en "Day"
         And le grimoire donne le rôle "imp" à "David"
 
     Scenario: Le Saint exécuté fait perdre le bon camp

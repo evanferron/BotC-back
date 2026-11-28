@@ -4,7 +4,7 @@ use crate::modules::game::undo::take_snapshot;
 use diesel_async::{AsyncConnection, AsyncPgConnection};
 use uuid::Uuid;
 
-use crate::common::error::{ApiError, ErrorCode};
+use crate::common::error::ApiError;
 use crate::db::game::model::{Game, GameChangeset, GameStatus};
 use crate::db::game::repository::GameRepository;
 use crate::db::game_event::model::EventAudience;
@@ -13,6 +13,9 @@ use crate::db::game_player::repository::GamePlayerRepository;
 use crate::db::player_message::model::{MessageKind, NewPlayerMessage};
 use crate::db::player_message::repository::PlayerMessageRepository;
 use crate::db::role::model::{Alignment, CharacterType};
+use crate::modules::game::access::load_game_for_member;
+use crate::modules::game::access::lock_as_storyteller_during_pause;
+use crate::modules::game::access::wrong_phase;
 use crate::modules::game::dto::RoleSummary;
 use crate::modules::game::end::dto::{
     EndGameRequest, EndGameResponse, RevealedPlayer, SummaryResponse,
@@ -20,15 +23,11 @@ use crate::modules::game::end::dto::{
 use crate::modules::game::end::rules::{
     SAINT_REASON, Standing, scarlet_woman_takes_over, winner_after_deaths,
 };
-use crate::modules::game::service::{
-    game_not_found, load_game_for_member, load_roles, log_event, log_public_event,
-    require_storyteller,
-};
+use crate::modules::game::journal::log::{log_event, log_public_event};
+use crate::modules::game::roles::load_roles;
 use crate::modules::game::tokens::is_impaired;
 
-const SAINT: &str = "saint";
-const SCARLET_WOMAN: &str = "scarlet_woman";
-const IMP: &str = "imp";
+use crate::modules::game::roles::{IMP, SAINT, SCARLET_WOMAN};
 
 /// Termine la partie : camp vainqueur et raison, annoncés à tous.
 pub(crate) async fn finish_game(
@@ -202,21 +201,22 @@ pub async fn end_game(
     payload: EndGameRequest,
 ) -> Result<EndGameResponse, ApiError> {
     conn.transaction::<_, ApiError, _>(async move |conn| {
-        let game = GameRepository::find_by_id_for_update(conn, id)
-            .await?
-            .ok_or_else(game_not_found)?;
-        require_storyteller(conn, &game, user_id, "end the game").await?;
+        let game = lock_as_storyteller_during_pause(conn, id, user_id, "end the game").await?;
         take_snapshot(conn, &game, "Fin de partie déclarée").await?;
         if matches!(game.status, GameStatus::Lobby | GameStatus::Distribution) {
-            return Err(
-                ApiError::new(ErrorCode::WrongPhase).with_detail("The game has not started yet")
-            );
+            return Err(wrong_phase("The game has not started yet"));
         }
         let reason = payload
             .reason
             .map(|r| r.trim().to_string())
             .filter(|r| !r.is_empty());
         let was_ended = game.status == GameStatus::Ended;
+        // Changer seulement le camp d'une partie terminée garde la raison annoncée (« Le Maire… »)
+        let reason = if was_ended && reason.is_none() {
+            game.end_reason.clone()
+        } else {
+            reason
+        };
         let game = GameRepository::update(
             conn,
             game.id,
@@ -259,8 +259,9 @@ pub async fn get_summary(
 ) -> Result<SummaryResponse, ApiError> {
     let game = load_game_for_member(conn, id, user_id).await?;
     if game.status != GameStatus::Ended {
-        return Err(ApiError::new(ErrorCode::WrongPhase)
-            .with_detail("Roles are only revealed once the game has ended"));
+        return Err(wrong_phase(
+            "Roles are only revealed once the game has ended",
+        ));
     }
     let roles = load_roles(conn, &game.script_id).await?;
     let summary = |role_id: Option<&str>| role_id.and_then(|r| roles.get(r)).map(RoleSummary::from);

@@ -6,12 +6,11 @@ use validator::Validate;
 use crate::common::error::{ApiError, ErrorResponse};
 use crate::common::extract::{AuthUser, ValidatedJson, ValidatedPath};
 use crate::common::state::AppState;
-use crate::modules::game::dto::RoleSummary;
 use crate::modules::game::night::dto::{
     AddStepRequest, EndNightRequest, EndNightResponse, MessageResponse, NightPromptResponse,
     NightResponse, ResolveStepRequest, SendMessageRequest, StepChoice,
 };
-use crate::modules::game::night::service;
+use crate::modules::game::night::{messages, prompt, steps};
 use crate::modules::game::params::{GameIdParams, GamePlayerParams};
 
 #[derive(Deserialize, Validate)]
@@ -47,9 +46,7 @@ pub async fn get_night(
     ValidatedPath(params): ValidatedPath<GameIdParams>,
 ) -> Result<Json<NightResponse>, ApiError> {
     let mut conn = state.pool.get().await?;
-    Ok(Json(
-        service::get_night(&mut conn, user.id, params.id).await?,
-    ))
+    Ok(Json(steps::get_night(&mut conn, user.id, params.id).await?))
 }
 
 /// Ajoute une étape à la fin de la nuit.
@@ -73,7 +70,7 @@ pub async fn add_step(
     ValidatedJson(payload): ValidatedJson<AddStepRequest>,
 ) -> Result<StatusCode, ApiError> {
     let mut conn = state.pool.get().await?;
-    service::add_step(&mut conn, user.id, params.id, payload).await?;
+    steps::add_step(&mut conn, user.id, params.id, payload).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -98,7 +95,7 @@ pub async fn activate_step(
     ValidatedPath(params): ValidatedPath<NightStepParams>,
 ) -> Result<StatusCode, ApiError> {
     let mut conn = state.pool.get().await?;
-    service::activate_step(&mut conn, user.id, params.id, params.step_id).await?;
+    steps::activate_step(&mut conn, user.id, params.id, params.step_id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -127,7 +124,7 @@ pub async fn resolve_step(
     ValidatedJson(payload): ValidatedJson<ResolveStepRequest>,
 ) -> Result<StatusCode, ApiError> {
     let mut conn = state.pool.get().await?;
-    service::resolve_step(&mut conn, user.id, params.id, params.step_id, payload).await?;
+    steps::resolve_step(&mut conn, user.id, params.id, params.step_id, payload).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -152,7 +149,7 @@ pub async fn skip_step(
     ValidatedPath(params): ValidatedPath<NightStepParams>,
 ) -> Result<StatusCode, ApiError> {
     let mut conn = state.pool.get().await?;
-    service::skip_step(&mut conn, user.id, params.id, params.step_id).await?;
+    steps::skip_step(&mut conn, user.id, params.id, params.step_id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -178,7 +175,7 @@ pub async fn end_night(
 ) -> Result<Json<EndNightResponse>, ApiError> {
     let mut conn = state.pool.get().await?;
     Ok(Json(
-        service::end_night(&mut conn, user.id, params.id, payload).await?,
+        steps::end_night(&mut conn, user.id, params.id, payload).await?,
     ))
 }
 
@@ -199,7 +196,7 @@ pub async fn start_night(
     ValidatedPath(params): ValidatedPath<GameIdParams>,
 ) -> Result<StatusCode, ApiError> {
     let mut conn = state.pool.get().await?;
-    service::start_night(&mut conn, user.id, params.id).await?;
+    steps::start_night(&mut conn, user.id, params.id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -227,7 +224,7 @@ pub async fn send_message(
 ) -> Result<(StatusCode, Json<MessageResponse>), ApiError> {
     let mut conn = state.pool.get().await?;
     let message =
-        service::send_message(&mut conn, user.id, params.id, params.player_id, payload).await?;
+        messages::send_message(&mut conn, user.id, params.id, params.player_id, payload).await?;
     Ok((StatusCode::CREATED, Json(message)))
 }
 
@@ -253,7 +250,7 @@ pub async fn get_prompt(
 ) -> Result<Json<NightPromptResponse>, ApiError> {
     let mut conn = state.pool.get().await?;
     Ok(Json(
-        service::get_prompt(&mut conn, user.id, params.id).await?,
+        prompt::get_prompt(&mut conn, user.id, params.id).await?,
     ))
 }
 
@@ -278,7 +275,7 @@ pub async fn respond(
     ValidatedJson(payload): ValidatedJson<StepChoice>,
 ) -> Result<StatusCode, ApiError> {
     let mut conn = state.pool.get().await?;
-    service::respond(&mut conn, user.id, params.id, payload).await?;
+    prompt::respond(&mut conn, user.id, params.id, payload).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -300,7 +297,7 @@ pub async fn get_messages(
 ) -> Result<Json<Vec<MessageResponse>>, ApiError> {
     let mut conn = state.pool.get().await?;
     Ok(Json(
-        service::get_messages(&mut conn, user.id, params.id).await?,
+        messages::get_messages(&mut conn, user.id, params.id).await?,
     ))
 }
 
@@ -324,27 +321,6 @@ pub async fn read_message(
     ValidatedPath(params): ValidatedPath<MessageParams>,
 ) -> Result<StatusCode, ApiError> {
     let mut conn = state.pool.get().await?;
-    service::read_message(&mut conn, user.id, params.id, params.message_id).await?;
+    messages::read_message(&mut conn, user.id, params.id, params.message_id).await?;
     Ok(StatusCode::NO_CONTENT)
-}
-
-/// Rôles du script de la partie.
-#[utoipa::path(
-    get, path = "/games/{id}/roles", tag = "night",
-    security(("bearer_auth" = [])),
-    params(("id" = Uuid, Path, description = "UUID du game")),
-    responses(
-        (status = 200, body = Vec<RoleSummary>),
-        (status = 404, body = ErrorResponse),
-    )
-)]
-pub async fn get_script_roles(
-    State(state): State<AppState>,
-    user: AuthUser,
-    ValidatedPath(params): ValidatedPath<GameIdParams>,
-) -> Result<Json<Vec<RoleSummary>>, ApiError> {
-    let mut conn = state.pool.get().await?;
-    Ok(Json(
-        service::get_script_roles(&mut conn, user.id, params.id).await?,
-    ))
 }
