@@ -75,7 +75,7 @@ governor = "0.10.4"
 [dev-dependencies]
 cucumber = "0.23.0"
 futures-util = "0.3" # `SinkExt`/`StreamExt` du client WebSocket des tests
-tokio-tungstenite = "0.29" # client WebSocket des tests (même version que celle d'axum)
+tokio-tungstenite = "0.30" # client WebSocket des tests (même version que celle d'axum)
 
 [[test]]
 name = "cucumber"
